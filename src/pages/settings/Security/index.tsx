@@ -10,9 +10,10 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../../components/backButton/BackButton";
 import FingerprintIcon from "@mui/icons-material/Fingerprint";
 import PinOutlinedIcon from "@mui/icons-material/PinOutlined";
+import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { useNavigate } from "react-router-dom";
@@ -35,10 +36,10 @@ import { isScreenGuardEnabled, setScreenGuardEnabled } from "../../../services/s
 
 const AUTO_LOCK_OPTIONS = [
   { value: 0, label: "Only on exit" },
-  { value: 30, label: "After 30 seconds" },
-  { value: 60, label: "After 1 minute" },
-  { value: 300, label: "After 5 minutes" },
-  { value: 900, label: "After 15 minutes" },
+  { value: 30, label: "30 seconds" },
+  { value: 60, label: "1 minute" },
+  { value: 300, label: "5 minutes" },
+  { value: 900, label: "15 minutes" },
 ];
 
 export default function SecuritySettings() {
@@ -127,9 +128,12 @@ export default function SecuritySettings() {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: "16px 0",
-    borderBottom: (t: any) => `1px solid ${t.palette.mode === "dark" ? "#222222" : "#E5E5E5"}`,
+    gap: "12px",
+    minHeight: "64px",
+    padding: "10px 0",
+    borderBottom: (t: any) => `1px solid ${t.palette.divider}`,
   };
+  const rowTitleSx = { fontWeight: 700, fontSize: "0.9rem" };
 
   const modalStyle = {
     position: "absolute" as const,
@@ -154,31 +158,40 @@ export default function SecuritySettings() {
       }}
     >
       <Box sx={{ padding: isMobileMode ? "0" : "25px" }}>
-        <Box sx={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => navigate(-1)}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>
-            Back
-          </Typography>
-        </Box>
+        <BackButton onClick={() => navigate(-1)} />
 
-        <Box sx={{ maxWidth: 560, mx: "auto", mt: 4, px: isMobileMode ? 2 : 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: "1.3rem", mb: 1 }}>
+        <Box sx={{ maxWidth: 560, mx: "auto", mt: isMobileMode ? 2.5 : 4 }}>
+          <Typography
+            component="h1"
+            sx={{
+              fontFamily: "'Michroma', 'Poppins', sans-serif",
+              textTransform: "uppercase",
+              letterSpacing: "1px",
+              fontSize: "1.05rem",
+              mb: 1,
+            }}
+          >
             Security
           </Typography>
-          <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.9rem", mb: 3 }}>
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem", lineHeight: 1.5, mb: 2 }}>
             Protect access to your wallet with a PIN and biometrics.
           </Typography>
+
+          <Box
+            sx={{
+              backgroundColor: theme.palette.background.paper,
+              border: `1px solid ${theme.palette.divider}`,
+              padding: "0 14px",
+            }}
+          >
 
           {/* App lock */}
           <Box sx={rowSx}>
             <Box display="flex" alignItems="center" gap={2}>
               <PinOutlinedIcon sx={{ color: "#3ec745" }} />
               <Box>
-                <Typography sx={{ fontWeight: 600 }}>App Lock (PIN)</Typography>
-                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
+                <Typography sx={rowTitleSx}>App Lock (PIN)</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.75rem", lineHeight: 1.45 }}>
                   Require a 6-digit PIN to open the app
                 </Typography>
               </Box>
@@ -186,22 +199,25 @@ export default function SecuritySettings() {
             <Switch
               checked={security.lockEnabled}
               onChange={(e) => handleLockToggle(e.target.checked)}
+              inputProps={{ "aria-label": "App lock" }}
             />
           </Box>
 
           {/* Change PIN */}
           {security.lockEnabled && (
             <Box sx={rowSx}>
-              <Box>
-                <Typography sx={{ fontWeight: 600 }}>Change PIN</Typography>
-                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
-                  Set a new 6-digit PIN
-                </Typography>
+              <Box display="flex" alignItems="center" gap={2}>
+                <KeyOutlinedIcon sx={{ color: "#3ec745" }} />
+                <Box>
+                  <Typography sx={rowTitleSx}>Change PIN</Typography>
+                  <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.75rem", lineHeight: 1.45 }}>
+                    Asks for your current PIN first
+                  </Typography>
+                </Box>
               </Box>
               <Button
-                variant="contained"
-                color="secondary"
-                sx={{ borderRadius: "0px", color: theme.palette.text.primary }}
+                variant="outlined"
+                sx={{ borderRadius: "0px", minHeight: "40px", flexShrink: 0 }}
                 onClick={() => setPinGateFor("change")}
               >
                 Change
@@ -214,8 +230,8 @@ export default function SecuritySettings() {
             <Box display="flex" alignItems="center" gap={2}>
               <FingerprintIcon sx={{ color: "#3ec745" }} />
               <Box>
-                <Typography sx={{ fontWeight: 600 }}>{security.biometryLabel} Unlock</Typography>
-                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
+                <Typography sx={rowTitleSx}>{security.biometryLabel} Unlock</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.75rem", lineHeight: 1.45 }}>
                   {!security.biometryAvailable
                     ? "No biometrics enrolled on this device"
                     : !security.lockEnabled
@@ -228,6 +244,7 @@ export default function SecuritySettings() {
               checked={security.biometricEnabled}
               disabled={!security.lockEnabled || !security.biometryAvailable}
               onChange={(e) => handleBiometricToggle(e.target.checked)}
+              inputProps={{ "aria-label": `${security.biometryLabel} unlock` }}
             />
           </Box>
 
@@ -236,9 +253,9 @@ export default function SecuritySettings() {
             <Box display="flex" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
               <TimerOutlinedIcon sx={{ color: "#3ec745" }} />
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 600 }}>Auto-Lock</Typography>
-                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
-                  Lock automatically when idle
+                <Typography sx={rowTitleSx}>Auto-Lock</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.75rem", lineHeight: 1.45 }}>
+                  Lock when idle, on any screen
                 </Typography>
               </Box>
             </Box>
@@ -251,11 +268,15 @@ export default function SecuritySettings() {
               value={security.autoLockSeconds}
               onChange={(e) => dispatch(setAutoLock(Number(e.target.value)))}
               sx={{
-                minWidth: 130,
-                px: 1.5,
+                minWidth: 0,
+                flexShrink: 0,
+                px: 1.25,
                 py: 0.5,
+                minHeight: "40px",
+                fontSize: "0.85rem",
                 borderRadius: "0px",
                 color: theme.palette.text.primary,
+                border: `1px solid ${theme.palette.divider}`,
                 backgroundColor: theme.palette.mode === "dark" ? "#0a0a0a" : "#f4f4f4",
                 "& .MuiSelect-icon": { color: theme.palette.text.primary },
               }}
@@ -271,8 +292,8 @@ export default function SecuritySettings() {
             <Box display="flex" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
               <ScreenshotMonitorOutlinedIcon sx={{ color: "#3ec745" }} />
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 600 }}>Screen Protection</Typography>
-                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
+                <Typography sx={rowTitleSx}>Screen Protection</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.75rem", lineHeight: 1.45 }}>
                   Block screenshots and hide the app in the app switcher
                 </Typography>
               </Box>
@@ -282,6 +303,33 @@ export default function SecuritySettings() {
               onChange={(e) => handleScreenGuardToggle(e.target.checked)}
               inputProps={{ "aria-label": "Screen protection" }}
             />
+          </Box>
+          </Box>
+
+          {/* What the lock does whatever the switches above say. */}
+          <Box
+            sx={{
+              mt: 2,
+              mb: 3,
+              border: `1px solid ${theme.palette.divider}`,
+              padding: "12px 14px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              color: theme.palette.text.secondary,
+              fontSize: "0.78rem",
+              lineHeight: 1.5,
+            }}
+          >
+            <Box>
+              <Box component="b" sx={{ color: theme.palette.text.primary }}>With a PIN or biometrics set:</Box>{" "}
+              sending funds and showing your recovery seed ask for them again.
+            </Box>
+            <Box>Five wrong PINs, then a growing wait: 30{"\u00a0"}s, 1{"\u00a0"}min, 5{"\u00a0"}min, 15{"\u00a0"}min, 1{"\u00a0"}h.</Box>
+            <Box>
+              Saved wallets are encrypted under your PIN (AES-256). A copied seed or key
+              clears from the clipboard after 60{"\u00a0"}s.
+            </Box>
           </Box>
         </Box>
       </Box>

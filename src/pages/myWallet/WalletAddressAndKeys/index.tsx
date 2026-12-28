@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import logoUrl from "../../../icons/beldex-logo.svg";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import IosShareIcon from "@mui/icons-material/IosShare";
 import { Box, Button, Input, useMediaQuery, IconButton } from "@mui/material";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@emotion/react";
@@ -82,6 +83,17 @@ export default function WalletAddressAndKeys() {
     }
   };
 
+  // The system share sheet, where the WebView offers one (iOS does; the
+  // Android WebView does not, and there the Copy button takes the full row).
+  const canShare = typeof navigator !== "undefined" && typeof (navigator as any).share === "function";
+  const shareAddress = async (text: string) => {
+    try {
+      await (navigator as any).share({ text });
+    } catch {
+      // dismissed, or sharing refused: nothing to report
+    }
+  };
+
   const resetToPrimary = () => {
     setUniqueAddr("");
     setPaymentId("");
@@ -126,11 +138,12 @@ export default function WalletAddressAndKeys() {
     <Box
       className="WalletAddressAndKeys"
       sx={{
-        marginTop: "20px",
-        padding: "16px 20px",
+        marginTop: isMobileMode ? 0 : "20px",
+        padding: isMobileMode ? "20px 16px 16px" : "16px 20px",
         borderRadius: "0px",
+        border: `1px solid ${theme.palette.divider}`,
         backgroundColor: isMobileMode
-          ? theme.palette.mode === "dark" ? "#161616" : "#FFFFFF"
+          ? theme.palette.background.paper
           : theme.palette.background.default,
       }}
     >
@@ -148,41 +161,56 @@ export default function WalletAddressAndKeys() {
         </Box>
       </Box>
 
-      <Box
+      <Typography
+        sx={{ color: theme.palette.text.secondary, fontSize: rf(13), textAlign: "center" }}
+      >
+        {uniqueAddr ? "Unique address" : "Primary address"}
+      </Typography>
+      <Typography
         sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 1,
+          color: theme.palette.text.primary,
+          fontSize: rf(13),
+          lineHeight: 1.6,
+          marginTop: "8px",
+          textAlign: "center",
+          wordBreak: "break-all",
+          userSelect: "text",
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 600, color: theme.palette.text.primary, fontSize: rf(18) }}>
-            {uniqueAddr ? "Unique address" : "Address"}
-          </Typography>
-          <Typography
-            sx={{
-              color: theme.palette.text.secondary,
-              fontSize: rf(14),
-              marginTop: "4px",
-              wordBreak: "break-all",
-            }}
-          >
-            {uniqueAddr || walletDetails.address_string}
-          </Typography>
-        </Box>
-        <IconButton
-          onClick={() => copyText(uniqueAddr || walletDetails.address_string)}
-          sx={{ flexShrink: 0 }}
+        {shownAddress}
+      </Typography>
+      <Box sx={{ display: "flex", gap: "10px", mt: 2 }}>
+        <Button
+          fullWidth
+          variant="contained"
+          color="primary"
+          startIcon={<ContentCopyIcon />}
+          sx={{ height: "48px", fontSize: rf(15) }}
+          onClick={() => copyText(shownAddress)}
         >
-          <ContentCopyIcon sx={{ fontSize: "1.4rem", color: theme.palette.primary.main }} />
-        </IconButton>
+          Copy
+        </Button>
+        {canShare && (
+          <Button
+            fullWidth
+            variant="outlined"
+            startIcon={<IosShareIcon />}
+            sx={{ height: "48px", fontSize: rf(15) }}
+            onClick={() => shareAddress(shownAddress)}
+          >
+            Share
+          </Button>
+        )}
       </Box>
 
       {/* Receive with label: generate a unique integrated address so each
           payer can be told apart in the transaction history. */}
       {!uniqueAddr ? (
         <Box sx={{ mt: 2, pt: 2, borderTop: `1px solid ${divider}` }}>
+          <Typography sx={{ fontWeight: 700, fontSize: rf(14) }}>Address for one payer</Typography>
+          <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(12), mt: 0.5, mb: 1.5 }}>
+            Adds a label so you can tell who paid.
+          </Typography>
           <Box sx={{ display: "flex", gap: 1, alignItems: "stretch", flexWrap: "wrap" }}>
             <Input
               placeholder="Label (optional, e.g. invoice-42)"
@@ -195,10 +223,11 @@ export default function WalletAddressAndKeys() {
                 backgroundColor: inputBg,
                 border: `1px solid ${divider}`,
                 padding: "6px 12px",
+                minHeight: "44px",
                 fontSize: rf(13),
               }}
             />
-            <Button variant="outlined" onClick={generateUnique} sx={{ flexShrink: 0 }}>
+            <Button variant="outlined" onClick={generateUnique} sx={{ flex: "1 0 auto", minHeight: "44px" }}>
               + Unique address
             </Button>
           </Box>
@@ -229,7 +258,7 @@ export default function WalletAddressAndKeys() {
             >
               {paymentId}
             </Typography>
-            <IconButton size="small" onClick={() => copyText(paymentId)} sx={{ flexShrink: 0 }}>
+            <IconButton aria-label="Copy payment ID" onClick={() => copyText(paymentId)} sx={{ flexShrink: 0 }}>
               <ContentCopyIcon sx={{ fontSize: "1rem", color: theme.palette.primary.main }} />
             </IconButton>
           </Box>
@@ -238,11 +267,11 @@ export default function WalletAddressAndKeys() {
             different one to each payer to tell them apart.
           </Typography>
           <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
-            <Button variant="outlined" onClick={resetToPrimary} sx={{ flex: 1 }}>
+            <Button variant="outlined" onClick={resetToPrimary} sx={{ flex: 1, minHeight: "44px" }}>
               Primary
             </Button>
             {!activeLabel && (
-              <Button variant="outlined" onClick={generateUnique} sx={{ flex: 1 }}>
+              <Button variant="outlined" onClick={generateUnique} sx={{ flex: 1, minHeight: "44px" }}>
                 ↻ New
               </Button>
             )}
@@ -263,7 +292,8 @@ export default function WalletAddressAndKeys() {
           alignItems: "center",
           justifyContent: "space-between",
           mt: 2,
-          pt: 2,
+          pt: 1,
+          minHeight: "44px",
           borderTop: `1px solid ${divider}`,
           cursor: "pointer",
         }}
