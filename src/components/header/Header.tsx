@@ -16,6 +16,8 @@ import SettingIconDark from "../../icons/SettingIconDark";
 import MenuDark from "../../icons/MenuDark";
 import { useSelector } from "react-redux";
 import SideDrawer from "../sideDrawer/SideDrawer";
+import { getNetType } from "../../services/runtimeConfig";
+import { networkLabel, NETTYPE_STAGENET, NETTYPE_TESTNET } from "../../services/network";
 const styles = {
   logoContainer: {
     padding: 0,
@@ -265,6 +267,38 @@ const SyncStatus = () => {
   );
 };
 
+// Always-visible network tag, so nobody mistakes test coins for real ones (or
+// the other way round). Green on mainnet, amber on testnet, blue on stagenet.
+const NetworkTag = () => {
+  const nettype = getNetType();
+  const label = networkLabel(nettype);
+  return (
+    <Box
+      component="span"
+      aria-label={`Network: ${label}`}
+      sx={{
+        display: "inline-block",
+        fontSize: { xs: rf(8.5), sm: rf(10) },
+        fontWeight: 700,
+        lineHeight: 1,
+        letterSpacing: "0.5px",
+        textTransform: "uppercase",
+        whiteSpace: "nowrap",
+        padding: "2px 5px",
+        border: "1px solid",
+        color: (theme: any) =>
+          nettype === NETTYPE_TESTNET
+            ? theme.palette.warning.main
+            : nettype === NETTYPE_STAGENET
+            ? theme.palette.info.main
+            : theme.palette.primary.main,
+      }}
+    >
+      {label}
+    </Box>
+  );
+};
+
 const Header = () => {
   const theme: any = useTheme();
   const isMobileMode = useMediaQuery(theme.breakpoints.down("sm"));
@@ -293,7 +327,10 @@ const Header = () => {
                     chip and actions fit on small screens */}
                 {isMobileMode ? "Beldex" : <>Beldex&nbsp;Wallet</>}
               </Typography>
-              <SyncStatus />
+              <Box sx={{ display: "flex", alignItems: "center", gap: "6px", mt: "2px" }}>
+                <NetworkTag />
+                <SyncStatus />
+              </Box>
               {!isMobileMode && (
                 <Typography sx={{ fontSize: rf(13), fontWeight: 400 }}>
                   {process.env.WEB_VERSION}

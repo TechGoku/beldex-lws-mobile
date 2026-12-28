@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import About from "./About";
 import { useAppDispatch } from "../../stores/hooks";
 import { logoutWallet } from "../../stores/features/walletsSlice";
+import { tokensEnabled } from "../../services/network";
 
 interface RowProps {
   icon: React.ReactNode;
@@ -139,12 +140,15 @@ const Settings = () => {
                 subtitle="Your address book"
                 onClick={() => navigate("/addressbook")}
               />
-              <Row
-                icon={<TokenOutlinedIcon />}
-                title="My Tokens"
-                subtitle="Tokens you registered, and their ids"
-                onClick={() => navigate("/tokens")}
-              />
+              {/* Privacy tokens are testnet-only for now. */}
+              {tokensEnabled() && (
+                <Row
+                  icon={<TokenOutlinedIcon />}
+                  title="My Tokens"
+                  subtitle="Tokens you registered, and their ids"
+                  onClick={() => navigate("/tokens")}
+                />
+              )}
             </Box>
 
             <Typography sx={sectionLabelSx}>Security</Typography>

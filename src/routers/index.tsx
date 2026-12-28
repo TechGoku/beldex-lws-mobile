@@ -6,6 +6,7 @@ import Settings from "../pages/settings";
 import AddressBookPage from "../pages/myWallet/AddressBook/AddressBookPage";
 import TransactionsPage from "../pages/myWallet/TransactionHistory/TransactionsPage";
 import TokensPage from "../pages/myWallet/Tokens/TokensPage";
+import { tokensEnabled } from "../services/network";
 import SecuritySettings from "../pages/settings/Security";
 import ServerConfig from "../pages/settings/ServerConfig";
 import AccountDetails from "../pages/account";
@@ -95,7 +96,8 @@ const RouteList = () => {
         path={"/tokens"}
         element={
           <DashBoardAuth>
-            <TokensPage />
+            {/* Privacy tokens are testnet-only for now. */}
+            {tokensEnabled() ? <TokensPage /> : <Navigate to="/mywallet" />}
           </DashBoardAuth>
         }
       />

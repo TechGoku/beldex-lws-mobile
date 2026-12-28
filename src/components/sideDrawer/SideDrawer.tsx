@@ -29,6 +29,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import About from "../../pages/settings/About";
 import { useAppDispatch } from "../../stores/hooks";
 import { logoutWallet } from "../../stores/features/walletsSlice";
+import { tokensEnabled } from "../../services/network";
 
 interface SideDrawerProps {
   open: boolean;
@@ -105,11 +106,16 @@ export default function SideDrawer({ open, onClose }: SideDrawerProps) {
                 icon: <ContactsOutlinedIcon />,
                 path: "/addressbook",
               },
-              {
-                label: "My Tokens",
-                icon: <TokenOutlinedIcon />,
-                path: "/tokens",
-              },
+              // Privacy tokens are testnet-only for now.
+              ...(tokensEnabled()
+                ? [
+                    {
+                      label: "My Tokens",
+                      icon: <TokenOutlinedIcon />,
+                      path: "/tokens",
+                    },
+                  ]
+                : []),
             ],
           },
           {

@@ -30,6 +30,7 @@ import { getNetType } from "../../../services/runtimeConfig";
 import { looksLikeBnsName, resolveBnsWallet } from "../../../services/bns";
 import TxAuthGate from "../../../components/txAuthGate/TxAuthGate";
 import { compareDecimal } from "../../../utils/decimal";
+import { tokensEnabled } from "../../../services/network";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useNavigate } from "react-router-dom";
 import { copyToClipboard } from "../../../services/clipboard";
@@ -81,7 +82,11 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
   const [sendAsset, setSendAsset] = useState("");
   const { balances: tokenBalances, chainInfo: tokenChainInfo } = useAppSelector(tokensSelector);
 
+  // Privacy tokens are testnet-only for now: off elsewhere, there is no token
+  // to pick as the asset and no "Register Token" mode.
+  const tokensOn = tokensEnabled();
   const heldAssets = React.useMemo(() => {
+    if (!tokensOn) return [];
     const list = Object.values(tokenBalances as any).map((b: any) => {
       const info = (tokenChainInfo as any)[b.tokenId];
       return {
@@ -92,7 +97,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
       };
     });
     return list.filter((t: any) => t.amount !== "" && t.amount !== "0");
-  }, [tokenBalances, tokenChainInfo]);
+  }, [tokenBalances, tokenChainInfo, tokensOn]);
 
   const selectedAsset = heldAssets.find((t: any) => t.id === sendAsset);
   const isTokenSend = Boolean(selectedAsset);
@@ -608,7 +613,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
       // and is drawn from native outputs.
       token_id: isTokenSend ? sendAsset : undefined,
       token_decimal_point: isTokenSend ? String(selectedAsset!.decimals) : undefined,
-      is_deploy_token: tokenToggle,
+      is_deploy_token: tokenToggle && tokensOn,
       token_descriptor: tokenToggle
         ? {
             ticker: tokenTicker.trim(),
@@ -1049,6 +1054,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
         >
           Register Masternode
         </Button>
+        {tokensOn && (
         <Button
           fullWidth
           sx={{
@@ -1078,6 +1084,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
         >
           Register Token
         </Button>
+        )}
       </Box>
       {tokenToggle && (
         <Box mt={2} sx={{ width: "72%", mx: "auto" }}>

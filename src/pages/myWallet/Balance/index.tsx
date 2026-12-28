@@ -14,6 +14,7 @@ import { useSelector } from 'react-redux';
 import { setBalance, setSyncState, setConnectionError } from "../../../stores/features/seedDetailSlice";
 import { refreshTokens, tokensSelector } from "../../../stores/features/tokensSlice";
 import { spendableBalance } from "../../../services/tokenApi";
+import { tokensEnabled } from "../../../services/network";
 import { atomicToDisplay, groupDigits, shortenTokenId } from "../../../utils/tokenAmount";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../../stores/hooks";
@@ -83,7 +84,8 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
      adding it to a BDX total would be arithmetic on two different units. */
   const heldTokens = React.useMemo(
     () =>
-      Object.values(balances)
+      // Privacy tokens are testnet-only for now: nothing is listed elsewhere.
+      (tokensEnabled() ? Object.values(balances) : [])
         .map((b: any) => {
           const info = chainInfo[b.tokenId];
           const decimals = info ? info.decimalPoint : 0;
@@ -137,7 +139,7 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
             calculateBalances(total_sent, total_received, locked_balance)
           });
       }
-      if (walletDetails.address_string && walletDetails.sec_viewKey_string) {
+      if (tokensEnabled() && walletDetails.address_string && walletDetails.sec_viewKey_string) {
         dispatch(
           refreshTokens({
             address: walletDetails.address_string,
