@@ -19,4 +19,49 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!--
+      Certificate pinning for the BUILT-IN wallet servers only
+      (lwsapi.rpcnode.stream mainnet, lwstestapi.rpcnode.stream testnet).
+      A server the user types in Settings is not pinned: its certificate
+      cannot be known in advance.
+
+      What is pinned is the public key of the ROOT certificate authority, not
+      the server's own certificate. The servers use short-lived Let's Encrypt
+      certificates that are reissued every few weeks under rotating
+      intermediates, so pinning either of those would cut every user off at the
+      next renewal. Pinning roots means a certificate for these hosts is
+      accepted only if it chains to one of the authorities below, so a
+      certificate mis-issued by any of the other ~140 authorities Android
+      trusts is refused.
+
+        C5+l...  ISRG Root X1   (Let's Encrypt, RSA)      - in use today
+        fk6I...  ISRG Root YR   (Let's Encrypt, new RSA)  - in use today
+        diGV...  ISRG Root X2   (Let's Encrypt, ECDSA)    - backup
+        hxqR...  GTS Root R1    (Google Trust Services)   - backup
+        mEfl...  GTS Root R4    (Google Trust Services)   - backup
+
+      The Google roots are the authority behind Cloudflare-fronted hosts such
+      as lwsapi.beldex.io, so moving these servers behind Cloudflare would not
+      break the app.
+
+      SAFETY VALVE: `expiration`. After that date Android stops enforcing the
+      pins and falls back to normal certificate validation, so a forgotten pin
+      set can never lock users out for good. Refresh the pins and push the date
+      forward with each release. To re-derive a pin from a certificate:
+        openssl x509 -in root.pem -noout -pubkey | openssl pkey -pubin -outform DER \
+          | openssl dgst -sha256 -binary | base64
+
+      Cleartext is refused for these hosts: they are always reached over TLS.
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">rpcnode.stream</domain>
+        <pin-set expiration="2027-12-31">
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+            <pin digest="SHA-256">fk6IOKit1ild5647BH06ujSIq5XbCgqlbYl6ANhhi88=</pin>
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <pin digest="SHA-256">mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=</pin>
+        </pin-set>
+    </domain-config>
 </network-security-config>
