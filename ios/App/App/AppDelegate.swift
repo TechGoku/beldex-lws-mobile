@@ -6,12 +6,39 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    // Opaque cover shown while the app is inactive, so the app-switcher
+    // snapshot never contains a seed phrase or a balance. Follows the
+    // "Screen Protection" setting, which the web layer stores through
+    // Capacitor Preferences (key prefix "CapacitorStorage.").
+    private var privacyCover: UIView?
+    private let privacyCoverTag = 0xB1DE
+
+    private func screenProtectionEnabled() -> Bool {
+        return UserDefaults.standard.string(forKey: "CapacitorStorage.beldex_screen_guard") != "false"
+    }
+
+    private func showPrivacyCover() {
+        guard screenProtectionEnabled(), privacyCover == nil, let window = self.window else { return }
+        let cover = UIView(frame: window.bounds)
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.backgroundColor = UIColor(red: 0.04, green: 0.04, blue: 0.04, alpha: 1.0)
+        cover.tag = privacyCoverTag
+        window.addSubview(cover)
+        privacyCover = cover
+    }
+
+    private func hidePrivacyCover() {
+        privacyCover?.removeFromSuperview()
+        privacyCover = nil
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
         return true
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
+        showPrivacyCover()
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
     }
@@ -26,6 +53,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        hidePrivacyCover()
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 

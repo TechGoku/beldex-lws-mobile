@@ -21,6 +21,7 @@ import { useAppSelector } from "./stores/hooks";
 import { hideSplashScreen } from "./services/nativeShell";
 import { loadRuntimeConfig, getApiUrl, getNetType } from "./services/runtimeConfig";
 import { applyProxyFromStorage } from "./services/proxy";
+import { applyScreenGuardFromStorage } from "./services/screenGuard";
 import LockScreen from "./pages/lock";
 import probeServer from "./utils/netProbe";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -125,6 +126,9 @@ function App() {
       await loadRuntimeConfig();
       // Apply the user's proxy (if configured) before any API traffic.
       await applyProxyFromStorage();
+      // Screenshot / app-switcher protection is on natively from the first
+      // frame; this only relaxes it if the user turned it off.
+      applyScreenGuardFromStorage();
       // Learn the lock state FIRST and wait for it. Wallet keys are read from
       // secure storage only once the app is unlocked (restore effect below),
       // so a locked app holds no key material in memory and can never flash

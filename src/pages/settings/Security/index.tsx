@@ -30,6 +30,8 @@ import {
 } from "../../../stores/features/securitySlice";
 import { authenticateBiometric } from "../../../services/biometric";
 import TxAuthGate from "../../../components/txAuthGate/TxAuthGate";
+import ScreenshotMonitorOutlinedIcon from "@mui/icons-material/ScreenshotMonitorOutlined";
+import { isScreenGuardEnabled, setScreenGuardEnabled } from "../../../services/screenGuard";
 
 const AUTO_LOCK_OPTIONS = [
   { value: 0, label: "Only on exit" },
@@ -49,6 +51,17 @@ export default function SecuritySettings() {
 
   const [pinSetupOpen, setPinSetupOpen] = useState(false);
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
+  const [screenGuard, setScreenGuard] = useState(true);
+
+  useEffect(() => {
+    isScreenGuardEnabled().then(setScreenGuard);
+  }, []);
+
+  const handleScreenGuardToggle = async (checked: boolean) => {
+    setScreenGuard(checked);
+    await setScreenGuardEnabled(checked);
+    toast(checked ? "Screen protection on" : "Screen protection off");
+  };
   // Turning the lock off or replacing the PIN first asks for the CURRENT PIN,
   // so someone holding an already-unlocked phone cannot remove the lock.
   const [pinGateFor, setPinGateFor] = useState<null | "disable" | "change">(null);
@@ -219,7 +232,7 @@ export default function SecuritySettings() {
           </Box>
 
           {/* Auto-lock timeout */}
-          <Box sx={{ ...rowSx, opacity: security.lockEnabled ? 1 : 0.5, borderBottom: "none" }}>
+          <Box sx={{ ...rowSx, opacity: security.lockEnabled ? 1 : 0.5 }}>
             <Box display="flex" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
               <TimerOutlinedIcon sx={{ color: "#3ec745" }} />
               <Box sx={{ minWidth: 0 }}>
@@ -251,6 +264,24 @@ export default function SecuritySettings() {
                 <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
               ))}
             </Select>
+          </Box>
+
+          {/* Screenshot / app-switcher protection (independent of the PIN) */}
+          <Box sx={{ ...rowSx, borderBottom: "none" }}>
+            <Box display="flex" alignItems="center" gap={2} sx={{ minWidth: 0 }}>
+              <ScreenshotMonitorOutlinedIcon sx={{ color: "#3ec745" }} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 600 }}>Screen Protection</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: "0.8rem" }}>
+                  Block screenshots and hide the app in the app switcher
+                </Typography>
+              </Box>
+            </Box>
+            <Switch
+              checked={screenGuard}
+              onChange={(e) => handleScreenGuardToggle(e.target.checked)}
+              inputProps={{ "aria-label": "Screen protection" }}
+            />
           </Box>
         </Box>
       </Box>
