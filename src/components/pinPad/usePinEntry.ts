@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PIN_LENGTH } from "./PinPad";
 import { checkPin, getPinAttemptState } from "../../services/appLockStorage";
+import { hapticError, hapticSuccess } from "../../services/haptics";
 
 function formatWait(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -56,9 +57,11 @@ export function usePinEntry(active: boolean, onSuccess: () => void, idleHint: st
     checkPin(pin).then((result) => {
       if (cancelled) return;
       if (result.ok) {
+        hapticSuccess();
         onSuccess();
         return;
       }
+      hapticError();
       setError(true);
       setLockedUntil(result.lockedUntil);
       setNow(Date.now());

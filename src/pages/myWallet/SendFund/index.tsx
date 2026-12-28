@@ -31,6 +31,7 @@ import { looksLikeBnsName, resolveBnsWallet } from "../../../services/bns";
 import TxAuthGate from "../../../components/txAuthGate/TxAuthGate";
 import { compareDecimal } from "../../../utils/decimal";
 import { tokensEnabled } from "../../../services/network";
+import { hapticSuccess } from "../../../services/haptics";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useNavigate } from "react-router-dom";
 import { copyToClipboard } from "../../../services/clipboard";
@@ -680,6 +681,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     };
     args.success_fn = (params: any) => {
       // `params` carries the tx key - never log it.
+      hapticSuccess();
       setTxnStatus("success");
       // HF22: a registration is the only place the token id appears. It is
       // hashed from the descriptor plus a salt the bridge generates and does

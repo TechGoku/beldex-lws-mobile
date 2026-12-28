@@ -13,6 +13,7 @@ import {
 import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import { useNavigate } from "react-router-dom";
+import { describePositions, pickQuizPositions } from "../../../utils/seedQuiz";
 import { useTheme } from "@emotion/react";
 import { useLocation } from "react-router-dom";
 import {
@@ -51,16 +52,22 @@ export default function AuthSeed() {
     setMnemonicSeed(seedDetails.mnemonic_string);
   }, [seedDetails]);
 
+  // The positions asked for: seven spread over the WHOLE phrase, different on
+  // every visit, so only a complete written copy can answer (the first seven
+  // words alone used to be enough).
+  const [quizPositions, setQuizPositions] = useState<number[]>([]);
+
   useEffect(() => {
     if (mnemonicSeed) {
+      const words = mnemonicSeed.split(" ");
+      const positions = pickQuizPositions(words.length);
+      setQuizPositions(positions);
+      setUserMnemonic([]);
       // Keep the original index alongside each word: seeds can repeat a word
-      // within the first 7 (e.g. "noted" twice), and ToggleButtonGroup keyed
-      // by bare word would toggle both duplicates as one value, making the
-      // quiz impossible to pass.
-      const seedButtonList: any = mnemonicSeed
-        .split(" ")
-        .slice(0, 7)
-        .map((word: string, id: number) => ({ word, id }))
+      // (e.g. "noted" twice), and ToggleButtonGroup keyed by bare word would
+      // toggle both duplicates as one value, making the quiz impossible to pass.
+      const seedButtonList: any = positions
+        .map((id: number) => ({ word: words[id], id }))
         .sort((a: any, b: any) => a.word.localeCompare(b.word));
       setToggleList(seedButtonList);
     }
@@ -71,9 +78,12 @@ export default function AuthSeed() {
     ids.map((id) => mnemonicSeed.split(" ")[Number(id)]);
 
   const verifyUserEnteredSeed = () => {
-    const seedList = mnemonicSeed.split(" ").slice(0, 7);
+    // Compared by word, so a repeated word tapped via either of its chips counts.
+    const words = mnemonicSeed.split(" ");
+    const seedList = quizPositions.map((p) => words[p]);
     const picked = pickedWords(userMnemonic);
     const checkUserSeedValid =
+      quizPositions.length > 0 &&
       picked.length === seedList.length &&
       picked.every((val: string, index: number) => val === seedList[index]);
     setHideTryAgainCont(checkUserSeedValid);
@@ -178,7 +188,7 @@ export default function AuthSeed() {
             color: (theme) => theme.palette.secondary.light,
           }}
         >
-          Choose the first 7 words in the correct order
+          Tap words {describePositions(quizPositions)} of your seed, in that order
         </Typography>
 
         <Box mt={2}>

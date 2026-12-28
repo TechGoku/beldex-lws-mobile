@@ -21,7 +21,7 @@ import { seedDetailSelector, seedDetailState } from "../../../stores/features/se
 import ToastMsg, { ToastMsgRef } from "../../../components/snackbar/ToastMsg";
 import Loader from "../../loader";
 import { getNetType } from "../../../services/runtimeConfig";
-import { copyToClipboard } from "../../../services/clipboard";
+import { copySecretToClipboard } from "../../../services/clipboard";
 const mnemonic_languages = require('@bdxi/beldex-locales');
 
 export default function DisplaySeed() {
@@ -50,7 +50,8 @@ export default function DisplaySeed() {
   }, [coreBridgeInstance.beldex_utils])
 
   const copyText = async (text: string) => {
-    await copyToClipboard(text);
+    // The seed is wiped from the clipboard again after a minute.
+    await copySecretToClipboard(text);
     setIsCopied(true)
     handleShowToastMsg();
   };

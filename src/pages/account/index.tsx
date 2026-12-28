@@ -21,7 +21,11 @@ import { useAppDispatch, useAppSelector } from "../../stores/hooks";
 import { walletsSelector, renameWallet } from "../../stores/features/walletsSlice";
 import { securitySelector } from "../../stores/features/securitySlice";
 import TxAuthGate from "../../components/txAuthGate/TxAuthGate";
-import { copyToClipboard } from "../../services/clipboard";
+import {
+  copyToClipboard,
+  copySecretToClipboard,
+  SECRET_CLIPBOARD_SECONDS,
+} from "../../services/clipboard";
 
 // Full account page: wallet name + address always visible; the secret keys and
 // recovery seed are hidden behind an explicit warning (and a biometric check
@@ -48,6 +52,13 @@ export default function AccountDetails() {
     if (!t) return;
     const ok = await copyToClipboard(t);
     toast(ok ? "Copied" : "Couldn't copy", ok);
+  };
+
+  // Secrets are wiped from the clipboard again after a minute.
+  const copySecret = async (t: string) => {
+    if (!t) return;
+    const ok = await copySecretToClipboard(t);
+    toast(ok ? `Copied - clears in ${SECRET_CLIPBOARD_SECONDS}s` : "Couldn't copy", ok);
   };
 
   const startReveal = () => setWarnOpen(true);
@@ -196,7 +207,7 @@ export default function AccountDetails() {
                   <Box sx={cardSx}>
                     <Box display="flex" alignItems="center" justifyContent="space-between">
                       <Typography sx={{ fontWeight: 600 }}>Recovery Seed</Typography>
-                      <IconButton onClick={() => copy(walletDetails.mnemonic_string)} sx={{ color: theme.palette.primary.main }}>
+                      <IconButton onClick={() => copySecret(walletDetails.mnemonic_string)} sx={{ color: theme.palette.primary.main }}>
                         <ContentCopyIcon sx={{ fontSize: "1.1rem" }} />
                       </IconButton>
                     </Box>
@@ -206,7 +217,7 @@ export default function AccountDetails() {
                 <Box sx={cardSx}>
                   <Box display="flex" alignItems="center" justifyContent="space-between">
                     <Typography sx={{ fontWeight: 600 }}>Secret View Key</Typography>
-                    <IconButton onClick={() => copy(walletDetails.sec_viewKey_string)} sx={{ color: theme.palette.primary.main }}>
+                    <IconButton onClick={() => copySecret(walletDetails.sec_viewKey_string)} sx={{ color: theme.palette.primary.main }}>
                       <ContentCopyIcon sx={{ fontSize: "1.1rem" }} />
                     </IconButton>
                   </Box>
@@ -215,7 +226,7 @@ export default function AccountDetails() {
                 <Box sx={cardSx}>
                   <Box display="flex" alignItems="center" justifyContent="space-between">
                     <Typography sx={{ fontWeight: 600 }}>Secret Spend Key</Typography>
-                    <IconButton onClick={() => copy(walletDetails.sec_spendKey_string)} sx={{ color: theme.palette.primary.main }}>
+                    <IconButton onClick={() => copySecret(walletDetails.sec_spendKey_string)} sx={{ color: theme.palette.primary.main }}>
                       <ContentCopyIcon sx={{ fontSize: "1.1rem" }} />
                     </IconButton>
                   </Box>

@@ -35,6 +35,33 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+// How long a copied secret (seed phrase, private key) may sit on the clipboard.
+export const SECRET_CLIPBOARD_SECONDS = 60;
+
+let secretClearTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Copy a secret, then wipe it from the clipboard after a minute - but only if
+// the clipboard still holds that secret, so something the user copied since is
+// left alone. Any other app can read the clipboard, so a seed must not stay
+// there indefinitely.
+export async function copySecretToClipboard(
+  text: string,
+  seconds: number = SECRET_CLIPBOARD_SECONDS
+): Promise<boolean> {
+  const ok = await copyToClipboard(text);
+  if (!ok) return false;
+  if (secretClearTimer) clearTimeout(secretClearTimer);
+  secretClearTimer = setTimeout(async () => {
+    secretClearTimer = null;
+    try {
+      if ((await readClipboard()) === text) await Clipboard.write({ string: " " });
+    } catch {
+      // nothing more we can do; the copy itself succeeded
+    }
+  }, seconds * 1000);
+  return true;
+}
+
 // Read text from the clipboard (used by "paste" affordances).
 export async function readClipboard(): Promise<string> {
   try {

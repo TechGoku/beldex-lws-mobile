@@ -3,6 +3,7 @@ import { Box, ButtonBase, Typography } from "@mui/material";
 import BackspaceOutlinedIcon from "@mui/icons-material/BackspaceOutlined";
 import FingerprintIcon from "@mui/icons-material/Fingerprint";
 import { rf } from "../../utils/responsiveFont";
+import { hapticTap } from "../../services/haptics";
 
 export const PIN_LENGTH = 6;
 
@@ -21,11 +22,13 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
   const press = (digit: string) => {
     if (disabled) return;
     if (value.length >= PIN_LENGTH) return;
+    hapticTap();
     onChange(value + digit);
   };
 
   const backspace = () => {
     if (disabled) return;
+    hapticTap();
     onChange(value.slice(0, -1));
   };
 
