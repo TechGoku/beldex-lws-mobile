@@ -26,6 +26,8 @@ import probeServer from "./utils/netProbe";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import BootScreen from "./components/bootScreen/BootScreen";
+import { walletFitsNetwork } from "./services/walletStore";
+import userIdleTimerController from "./pages/settings/AppTimeoutSlider/userIdleTimerController";
 const mnemonic_languages = require("@bdxi/beldex-locales");
 const appBridge = require("@bdxi/beldex-app-bridge");
 const HostedMoneroAPIClient = require("@bdxi/beldex-hosted-api");
@@ -47,6 +49,14 @@ function App() {
   };
   const dispatch = useAppDispatch();
   const security = useAppSelector(securitySelector);
+  // The lock state has been read (or failed to read) - see the startup effect.
+  const [securityReady, setSecurityReady] = React.useState(false);
+  // The saved active wallet (if any) has been loaded into the session.
+  const [restoreDone, setRestoreDone] = React.useState(false);
+  const restoreStarted = useRef(false);
+  // Idle auto-lock runs for the WHOLE app, not only the wallet home screen, so
+  // Settings / Account / Send can't sit open forever (no-op without a PIN).
+  userIdleTimerController();
   const beldex_utils: any = React.useMemo(
     () => ({
       set_Utils_data: (data: any) => {
@@ -115,31 +125,17 @@ function App() {
       await loadRuntimeConfig();
       // Apply the user's proxy (if configured) before any API traffic.
       await applyProxyFromStorage();
-      dispatch(initSecurity());
-      dispatch(fetchSavedAddresses());
-      // Restore the previously-active wallet from ENCRYPTED storage (seed keys
-      // are no longer kept in redux-persist's plaintext localStorage).
+      // Learn the lock state FIRST and wait for it. Wallet keys are read from
+      // secure storage only once the app is unlocked (restore effect below),
+      // so a locked app holds no key material in memory and can never flash
+      // the wallet before the lock screen appears.
       try {
-        const { wallets, activeId } = await dispatch(fetchWallets()).unwrap();
-        const active = wallets.find((w: any) => w.id === activeId);
-        if (active) {
-          dispatch(
-            setSeedDetails({
-              address_string: active.address_string,
-              sec_viewKey_string: active.sec_viewKey_string,
-              pub_viewKey_string: active.pub_viewKey_string,
-              sec_spendKey_string: active.sec_spendKey_string,
-              pub_spendKey_string: active.pub_spendKey_string,
-              mnemonic_string: active.mnemonic_string,
-              sec_seed_string: active.sec_seed_string,
-              mnemonic_language: active.mnemonic_language,
-              isLogin: true,
-            })
-          );
-        }
+        await dispatch(initSecurity()).unwrap();
       } catch {
-        /* no saved wallet - stay on the login screen */
+        /* lock state unreadable - behaves as "no lock configured" */
       }
+      setSecurityReady(true);
+      dispatch(fetchSavedAddresses());
       await getBridgeInstance();
       // Startup connectivity diagnostic - dev builds only (avoids two extra
       // requests to the server root on every production launch).
@@ -161,6 +157,46 @@ function App() {
     };
   }, []);
 
+
+  // Restore the previously-active wallet from secure storage - once, and only
+  // after (1) the lock state is known, (2) the app is unlocked and (3) the WASM
+  // bridge is up (needed to check the wallet belongs to the current network).
+  useEffect(() => {
+    if (restoreStarted.current) return;
+    if (!securityReady || security.isLocked || !bdxUtils.beldex_utils) return;
+    restoreStarted.current = true;
+    (async () => {
+      try {
+        const { wallets, activeId } = await dispatch(fetchWallets()).unwrap();
+        const active = wallets.find((w: any) => w.id === activeId);
+        const utils = bdxUtils.beldex_utils;
+        const decode = utils?.decode_address
+          ? (a: string, n: number) => utils.decode_address(a, n)
+          : undefined;
+        // A wallet saved on another network is left alone: opening a mainnet
+        // wallet while pointed at testnet would show an invalid address.
+        if (active && walletFitsNetwork(active, getNetType(), decode)) {
+          dispatch(
+            setSeedDetails({
+              address_string: active.address_string,
+              sec_viewKey_string: active.sec_viewKey_string,
+              pub_viewKey_string: active.pub_viewKey_string,
+              sec_spendKey_string: active.sec_spendKey_string,
+              pub_spendKey_string: active.pub_spendKey_string,
+              mnemonic_string: active.mnemonic_string,
+              sec_seed_string: active.sec_seed_string,
+              mnemonic_language: active.mnemonic_language,
+              isLogin: true,
+            })
+          );
+        }
+      } catch {
+        /* no saved wallet - stay on the login screen */
+      }
+      setRestoreDone(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [securityReady, security.isLocked, bdxUtils]);
 
   useEffect(() => {
     // Handle connectivity changes that happen *after* the app is open (airplane
@@ -197,7 +233,9 @@ function App() {
     );
   }
 
-  if (isEmpty) {
+  // Keep the boot screen up until the saved wallet has been restored, so a
+  // logged-in user never sees the login screen flash before the dashboard.
+  if (isEmpty || !restoreDone) {
     return (
       <MUIWrapper>
         <BootScreen />

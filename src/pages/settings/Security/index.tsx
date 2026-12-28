@@ -29,6 +29,7 @@ import {
   setAutoLock,
 } from "../../../stores/features/securitySlice";
 import { authenticateBiometric } from "../../../services/biometric";
+import TxAuthGate from "../../../components/txAuthGate/TxAuthGate";
 
 const AUTO_LOCK_OPTIONS = [
   { value: 0, label: "Only on exit" },
@@ -48,6 +49,17 @@ export default function SecuritySettings() {
 
   const [pinSetupOpen, setPinSetupOpen] = useState(false);
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
+  // Turning the lock off or replacing the PIN first asks for the CURRENT PIN,
+  // so someone holding an already-unlocked phone cannot remove the lock.
+  const [pinGateFor, setPinGateFor] = useState<null | "disable" | "change">(null);
+
+  const handlePinGateResult = (ok: boolean) => {
+    const purpose = pinGateFor;
+    setPinGateFor(null);
+    if (!ok) return;
+    if (purpose === "disable") setConfirmDisableOpen(true);
+    if (purpose === "change") setPinSetupOpen(true);
+  };
 
   useEffect(() => {
     if (!security.loaded) dispatch(initSecurity());
@@ -59,7 +71,7 @@ export default function SecuritySettings() {
     if (checked) {
       setPinSetupOpen(true);
     } else {
-      setConfirmDisableOpen(true);
+      setPinGateFor("disable");
     }
   };
 
@@ -71,9 +83,14 @@ export default function SecuritySettings() {
   };
 
   const handleDisable = async () => {
-    await dispatch(disableLock());
+    try {
+      await dispatch(disableLock()).unwrap();
+      toast("App lock disabled");
+    } catch {
+      // Nothing was removed: the wallets are still PIN-encrypted.
+      toast("Couldn't disable App Lock - nothing was changed", false);
+    }
     setConfirmDisableOpen(false);
-    toast("App lock disabled");
   };
 
   const handleBiometricToggle = async (checked: boolean) => {
@@ -85,8 +102,12 @@ export default function SecuritySettings() {
         return;
       }
     }
-    await dispatch(toggleBiometric(checked));
-    toast(checked ? "Biometric unlock enabled" : "Biometric unlock disabled");
+    try {
+      await dispatch(toggleBiometric(checked)).unwrap();
+      toast(checked ? "Biometric unlock enabled" : "Biometric unlock disabled");
+    } catch {
+      toast("Couldn't change biometric unlock", false);
+    }
   };
 
   const rowSx = {
@@ -168,7 +189,7 @@ export default function SecuritySettings() {
                 variant="contained"
                 color="secondary"
                 sx={{ borderRadius: "0px", color: theme.palette.text.primary }}
-                onClick={() => setPinSetupOpen(true)}
+                onClick={() => setPinGateFor("change")}
               >
                 Change
               </Button>
@@ -270,6 +291,14 @@ export default function SecuritySettings() {
           </Box>
         </Box>
       </Modal>
+
+      <TxAuthGate
+        open={pinGateFor !== null}
+        onResult={handlePinGateResult}
+        title={pinGateFor === "change" ? "Change PIN" : "Disable App Lock"}
+        pinHint="Enter your current PIN"
+        pinOnly
+      />
 
       <ToastMsg ref={toastRef} />
     </Box>

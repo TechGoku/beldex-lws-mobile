@@ -19,6 +19,8 @@ import { useNavigate } from "react-router-dom";
 import ToastMsg, { ToastMsgRef } from "../../components/snackbar/ToastMsg";
 import { CoreBridgeInstanceContext } from "../../CoreBridgeInstanceContext";
 import { useAppDispatch, useAppSelector } from "../../stores/hooks";
+import { walletFitsNetwork } from "../../services/walletStore";
+import { getNetType } from "../../services/runtimeConfig";
 import {
   walletsSelector,
   fetchWallets,
@@ -53,8 +55,24 @@ export default function Wallets() {
       navigate("/mywallet");
       return;
     }
+    // A wallet saved on another network (e.g. mainnet while the app points at
+    // testnet) must not be opened here: its address is invalid for this chain.
+    const utils = coreBridgeInstance.beldex_utils;
+    const decode = utils?.decode_address
+      ? (a: string, n: number) => utils.decode_address(a, n)
+      : undefined;
+    if (!walletFitsNetwork(w, getNetType(), decode)) {
+      toast("This wallet belongs to a different network. Change the network in Server settings to open it.", false);
+      return;
+    }
     setBusy(true);
-    await dispatch(switchWallet(w.id));
+    try {
+      await dispatch(switchWallet(w.id)).unwrap();
+    } catch {
+      setBusy(false);
+      toast("Couldn't open this wallet", false);
+      return;
+    }
     // Register the newly-active account with the LWS server so it starts
     // scanning, mirroring what the login flow does.
     try {

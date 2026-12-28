@@ -20,7 +20,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import { useNavigate } from "react-router-dom";
 import About from "./About";
 import { useAppDispatch } from "../../stores/hooks";
-import { setUserLogout } from "../../stores/features/seedDetailSlice";
+import { logoutWallet } from "../../stores/features/walletsSlice";
 
 interface RowProps {
   icon: React.ReactNode;
@@ -39,8 +39,8 @@ const Settings = () => {
   const [showAbout, setShowAbout] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
-  const logout = () => {
-    dispatch(setUserLogout());
+  const logout = async () => {
+    await dispatch(logoutWallet());
     setLogoutOpen(false);
     navigate("/");
   };

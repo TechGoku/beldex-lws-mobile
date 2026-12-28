@@ -28,7 +28,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import About from "../../pages/settings/About";
 import { useAppDispatch } from "../../stores/hooks";
-import { setUserLogout } from "../../stores/features/seedDetailSlice";
+import { logoutWallet } from "../../stores/features/walletsSlice";
 
 interface SideDrawerProps {
   open: boolean;
@@ -66,7 +66,7 @@ export default function SideDrawer({ open, onClose }: SideDrawerProps) {
   const logout = () => {
     setLogoutOpen(false);
     onClose();
-    dispatch(setUserLogout());
+    dispatch(logoutWallet());
     navigate("/");
   };
 

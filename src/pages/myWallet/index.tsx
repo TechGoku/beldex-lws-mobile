@@ -7,7 +7,6 @@ import Balance from "./Balance";
 import WalletAddressAndKeys from "./WalletAddressAndKeys";
 import TransactionHistory from "./TransactionHistory";
 import PullToRefresh from "../../components/pullToRefresh/PullToRefresh";
-import userIdleTimerController from "../settings/AppTimeoutSlider/userIdleTimerController";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch } from "../../stores/hooks";
@@ -26,8 +25,7 @@ const MyWallet = () => {
   const isCompactDesktop = useMediaQuery(theme.breakpoints.between("sm", "md"));
   const walletDetails = useSelector((state: any) => state.seedDetailReducer);
   const dispatch = useAppDispatch();
-  // Auto-lock the app after inactivity (no-op unless a PIN is set).
-  userIdleTimerController();
+  // (Idle auto-lock now runs app-wide from App.tsx.)
 
   const navigate = useNavigate();
   // Extension-style navigation: one dashboard with Send / Receive as

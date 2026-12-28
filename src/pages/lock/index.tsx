@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect } from "react";
 import { Box, Typography, useTheme } from "@mui/material";
 import LogoDark from "../../icons/LogoDark";
 import LogoWhite from "../../icons/LogoWhite";
-import PinPad, { PIN_LENGTH } from "../../components/pinPad/PinPad";
-import { verifyPin } from "../../services/appLockStorage";
+import PinPad from "../../components/pinPad/PinPad";
+import { usePinEntry } from "../../components/pinPad/usePinEntry";
 import { authenticateBiometric } from "../../services/biometric";
+import { unlockAfterBiometric } from "../../services/appLockStorage";
 import { useAppDispatch, useAppSelector } from "../../stores/hooks";
 import { securitySelector, unlockApp } from "../../stores/features/securitySlice";
 
@@ -16,19 +17,25 @@ export default function LockScreen() {
   const security = useAppSelector(securitySelector);
   const canUseBiometric = security.biometricEnabled && security.biometryAvailable;
 
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [hint, setHint] = useState("Enter your PIN");
+  // PIN entry with the shared attempt limit (growing waits after 5 misses).
+  const { pin, setPin, error, disabled, hint, setMessage } = usePinEntry(
+    true,
+    () => dispatch(unlockApp()),
+    "Enter your PIN"
+  );
 
   const runBiometric = useCallback(async () => {
     if (!canUseBiometric) return;
     const result = await authenticateBiometric("Unlock your wallet");
     if (result.success) {
-      dispatch(unlockApp());
+      // The saved wallets are encrypted under the PIN; a biometric match can
+      // open them only through the stored key copy. Without one, ask for the PIN.
+      if (await unlockAfterBiometric()) dispatch(unlockApp());
+      else setMessage("Enter your PIN to unlock your wallets");
     } else if (result.reason === "error") {
-      setHint("Biometric unavailable - enter your PIN");
+      setMessage("Biometric unavailable - enter your PIN");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canUseBiometric, dispatch]);
 
   // Offer biometrics automatically on mount.
@@ -36,31 +43,6 @@ export default function LockScreen() {
     runBiometric();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Verify once a full PIN is entered.
-  useEffect(() => {
-    if (pin.length !== PIN_LENGTH || checking) return;
-    let cancelled = false;
-    setChecking(true);
-    verifyPin(pin).then((ok) => {
-      if (cancelled) return;
-      if (ok) {
-        dispatch(unlockApp());
-      } else {
-        setError(true);
-        setHint("Incorrect PIN, try again");
-        setTimeout(() => {
-          setPin("");
-          setError(false);
-          setChecking(false);
-        }, 600);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pin]);
 
   return (
     <Box
@@ -93,7 +75,10 @@ export default function LockScreen() {
           color: error ? "#ff5c5c" : theme.palette.text.secondary,
           mb: 5,
           fontSize: "0.95rem",
+          textAlign: "center",
+          minHeight: "1.4em",
         }}
+        aria-live="polite"
       >
         {hint}
       </Typography>
@@ -102,7 +87,7 @@ export default function LockScreen() {
         value={pin}
         onChange={setPin}
         error={error}
-        disabled={checking && !error}
+        disabled={disabled}
         onBiometric={canUseBiometric ? runBiometric : undefined}
       />
     </Box>

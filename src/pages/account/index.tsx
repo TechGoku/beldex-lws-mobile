@@ -20,7 +20,7 @@ import ToastMsg, { ToastMsgRef } from "../../components/snackbar/ToastMsg";
 import { useAppDispatch, useAppSelector } from "../../stores/hooks";
 import { walletsSelector, renameWallet } from "../../stores/features/walletsSlice";
 import { securitySelector } from "../../stores/features/securitySlice";
-import { authenticateBiometric } from "../../services/biometric";
+import TxAuthGate from "../../components/txAuthGate/TxAuthGate";
 import { copyToClipboard } from "../../services/clipboard";
 
 // Full account page: wallet name + address always visible; the secret keys and
@@ -52,18 +52,23 @@ export default function AccountDetails() {
 
   const startReveal = () => setWarnOpen(true);
 
-  const confirmReveal = async () => {
-    // If biometrics are enrolled and app-lock uses them, require a check
-    // before exposing the seed.
-    if (security.biometricEnabled && security.biometryAvailable) {
-      const res = await authenticateBiometric("Confirm to view your secret keys");
-      if (!res.success) {
-        setWarnOpen(false);
-        return;
-      }
+  const [authOpen, setAuthOpen] = useState(false);
+
+  const confirmReveal = () => {
+    setWarnOpen(false);
+    // Whenever an app lock exists, ask for the PIN (or biometrics, if the user
+    // enabled them) again before exposing the seed - an unlocked phone alone
+    // must not be enough to read the recovery phrase.
+    if (security.hasPin) {
+      setAuthOpen(true);
+      return;
     }
     setRevealed(true);
-    setWarnOpen(false);
+  };
+
+  const handleRevealAuth = (ok: boolean) => {
+    setAuthOpen(false);
+    if (ok) setRevealed(true);
   };
 
   const openRename = () => {
@@ -292,6 +297,14 @@ export default function AccountDetails() {
           </Box>
         </Box>
       </Modal>
+
+      <TxAuthGate
+        open={authOpen}
+        onResult={handleRevealAuth}
+        title="Show secret keys"
+        pinHint="Enter your PIN to view your keys"
+        biometricReason="Confirm to view your secret keys"
+      />
 
       <ToastMsg ref={toastRef} />
     </Box>

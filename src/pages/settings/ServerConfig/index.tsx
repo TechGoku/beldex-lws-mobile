@@ -36,7 +36,7 @@ import BootScreen from "../../../components/bootScreen/BootScreen";
 import { Capacitor } from "@capacitor/core";
 import CircularProgress from "@mui/material/CircularProgress";
 import Switch from "@mui/material/Switch";
-import { setUserLogout } from "../../../stores/features/seedDetailSlice";
+import { logoutWallet } from "../../../stores/features/walletsSlice";
 import { useAppDispatch } from "../../../stores/hooks";
 
 const NETWORKS = [
@@ -200,7 +200,7 @@ export default function ServerConfig() {
   const applySave = async () => {
     if (!pending) return;
     await saveServerConfig(pending.url, pending.nettype);
-    dispatch(setUserLogout());
+    await dispatch(logoutWallet());
     setConfirmOpen(false);
     reloadWithOverlay();
   };
@@ -210,7 +210,7 @@ export default function ServerConfig() {
     const d = getDefaults();
     setUrl(d.serverUrl);
     setNettype(d.nettype);
-    dispatch(setUserLogout());
+    await dispatch(logoutWallet());
     reloadWithOverlay();
   };
 

@@ -31,7 +31,19 @@ export default function PinSetup({ onDone, onCancel }: PinSetupProps) {
     // confirm step
     if (pin === firstPin) {
       setSaving(true);
-      storageSetPin(pin).then(() => onDone());
+      storageSetPin(pin)
+        .then(() => onDone())
+        .catch(() => {
+          // Nothing was changed (see setPin); let the user start over.
+          setSaving(false);
+          setError(true);
+          setTimeout(() => {
+            setError(false);
+            setPin("");
+            setFirstPin("");
+            setStep("enter");
+          }, 900);
+        });
     } else {
       setError(true);
       setTimeout(() => {

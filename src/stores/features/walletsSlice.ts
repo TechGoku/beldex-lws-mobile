@@ -6,11 +6,14 @@ import {
   loadWallets,
   getActiveWalletId,
   setActiveWalletId,
+  clearActiveWalletId,
+  walletFitsNetwork,
   registerWallet,
   renameWallet as storageRename,
   deleteWallet as storageDelete,
 } from "../../services/walletStore";
 import { setSeedDetails, setUserLogout } from "./seedDetailSlice";
+import { getNetType } from "../../services/runtimeConfig";
 
 export type { SavedWallet };
 
@@ -41,8 +44,19 @@ export const fetchWallets = createAsyncThunk("wallets/fetch", async () => {
 export const registerActiveWallet = createAsyncThunk(
   "wallets/register",
   async (seed: WalletSeed) => {
-    const { wallets, active } = await registerWallet(seed);
+    const { wallets, active } = await registerWallet(seed, undefined, getNetType());
     return { wallets, activeId: active.id };
+  }
+);
+
+// Real logout: clears the in-memory keys AND forgets the active wallet, so the
+// wallet is not silently restored on the next launch. Saved wallets stay in
+// secure storage and can be re-opened from the Wallets page.
+export const logoutWallet = createAsyncThunk(
+  "wallets/logout",
+  async (_: void, { dispatch }) => {
+    await clearActiveWalletId();
+    dispatch(setUserLogout());
   }
 );
 
@@ -53,6 +67,9 @@ export const switchWallet = createAsyncThunk(
     const state = getState() as RootState;
     const wallet = state.walletsReducer.wallets.find((w) => w.id === id);
     if (!wallet) throw new Error("wallet not found");
+    if (!walletFitsNetwork(wallet, getNetType())) {
+      throw new Error("wallet belongs to a different network");
+    }
     await setActiveWalletId(id);
     dispatch(
       setSeedDetails({
@@ -134,6 +151,9 @@ const walletsSlice = createSlice({
         state.activeId = action.payload.activeId;
         // A new wallet has been registered - the add flow is complete.
         state.addingWallet = false;
+      })
+      .addCase(logoutWallet.fulfilled, (state) => {
+        state.activeId = null;
       })
       .addCase(switchWallet.fulfilled, (state, action) => {
         state.activeId = action.payload;

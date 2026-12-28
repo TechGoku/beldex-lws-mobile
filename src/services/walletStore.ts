@@ -1,12 +1,15 @@
 import { Preferences } from "@capacitor/preferences";
 import { getSecure, setSecure, removeSecure } from "./secureStore";
+import { PLAINTEXT_WALLETS_KEY, readVault, vaultExists, writeVault } from "./keyVault";
 
 // Multi-wallet persistence. Saved wallets contain private key material, so the
 // list is kept in hardware-backed secure storage (Keystore/Keychain), NOT the
 // plaintext @capacitor/preferences. The active-wallet id is not secret and
 // stays in Preferences.
 
-const WALLETS_KEY = "beldex_wallets";
+// While an app-lock PIN is set, the list lives only as PIN-bound AES-256
+// ciphertext (see keyVault.ts); this key then holds nothing.
+const WALLETS_KEY = PLAINTEXT_WALLETS_KEY;
 const ACTIVE_KEY = "beldex_active_wallet_id";
 const MIGRATED_KEY = "beldex_wallets_migrated_v1";
 
@@ -38,6 +41,28 @@ export interface SavedWallet {
   sec_seed_string: string;
   mnemonic_language: string;
   createdAt: number;
+  // Network the wallet was created/imported on (0 mainnet, 1 testnet,
+  // 2 stagenet). Missing on wallets saved by older versions.
+  nettype?: number;
+}
+
+// Whether a saved wallet may be opened while the app is pointed at `nettype`.
+// Tagged wallets compare the tag. Untagged (legacy) wallets fall back to
+// decoding the address for that network, which throws on a mismatch; with no
+// decoder available they are allowed, as before.
+export function walletFitsNetwork(
+  wallet: Pick<SavedWallet, "address_string" | "nettype">,
+  nettype: number,
+  decodeAddress?: (address: string, nettype: number) => unknown
+): boolean {
+  if (typeof wallet.nettype === "number") return wallet.nettype === nettype;
+  if (!decodeAddress) return true;
+  try {
+    decodeAddress(wallet.address_string, nettype);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Fields we accept when registering a wallet from a login result.
@@ -52,7 +77,9 @@ function newId(): string {
 
 export async function loadWallets(): Promise<SavedWallet[]> {
   await migrateFromPreferencesOnce();
-  const value = await getSecure(WALLETS_KEY);
+  // With a vault, a locked or unreadable vault THROWS rather than reporting
+  // "no wallets": an empty list here could later be saved over real wallets.
+  const value = (await vaultExists()) ? await readVault() : await getSecure(WALLETS_KEY);
   if (!value) return [];
   try {
     const parsed = JSON.parse(value);
@@ -63,7 +90,12 @@ export async function loadWallets(): Promise<SavedWallet[]> {
 }
 
 async function persist(wallets: SavedWallet[]): Promise<void> {
-  await setSecure(WALLETS_KEY, JSON.stringify(wallets));
+  const json = JSON.stringify(wallets);
+  if (await vaultExists()) {
+    await writeVault(json);
+    return;
+  }
+  await setSecure(WALLETS_KEY, json);
 }
 
 export async function getActiveWalletId(): Promise<string | null> {
@@ -75,11 +107,18 @@ export async function setActiveWalletId(id: string): Promise<void> {
   await Preferences.set({ key: ACTIVE_KEY, value: id });
 }
 
+// Log out: forget which wallet is active so the next launch starts at the
+// login screen. The saved wallets themselves are kept (Wallets page).
+export async function clearActiveWalletId(): Promise<void> {
+  await Preferences.remove({ key: ACTIVE_KEY });
+}
+
 // Add a wallet (if its address isn't already saved) and mark it active.
 // Returns the full list plus the active wallet.
 export async function registerWallet(
   seed: WalletSeed,
-  name?: string
+  name?: string,
+  nettype?: number
 ): Promise<{ wallets: SavedWallet[]; active: SavedWallet }> {
   const wallets = await loadWallets();
   const existing = wallets.find((w) => w.address_string === seed.address_string);
@@ -101,6 +140,7 @@ export async function registerWallet(
     sec_seed_string: seed.sec_seed_string || "",
     mnemonic_language: seed.mnemonic_language || "",
     createdAt: Date.now(),
+    ...(typeof nettype === "number" ? { nettype } : {}),
   };
   const next = [...wallets, wallet];
   await persist(next);
@@ -124,7 +164,7 @@ export async function deleteWallet(id: string): Promise<SavedWallet[]> {
     if (next.length > 0) {
       await setActiveWalletId(next[0].id);
     } else {
-      await Preferences.remove({ key: ACTIVE_KEY });
+      await clearActiveWalletId();
     }
   }
   return next;
