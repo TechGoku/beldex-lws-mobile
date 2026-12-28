@@ -39,6 +39,19 @@ function buildRequestOptions(completeURL: string, jsonParameters: unknown) {
 // REQUEST_TIMEOUT_MS. Whichever happens first — the real response or the
 // timer — wins; the other is ignored. Transport-agnostic, so it covers both
 // the CapacitorHttp-intercepted native path and any fallback.
+// Marks an error as "the server could not be reached at all" (no HTTP status:
+// DNS failure, reset, timeout). Only these justify trying the relay. An HTTP
+// error status is the server ANSWERING - e.g. a 500 for a bad request - and
+// retrying that through a relay would just resend the address and view key to
+// a second host for nothing.
+type RequestError = Error & { unreachable?: boolean };
+
+function unreachableError(message: string): RequestError {
+  const err: RequestError = new Error(message);
+  err.unreachable = true;
+  return err;
+}
+
 function withTimeout(
   fn: (err?: Error | null, data?: unknown) => void,
   label: string
@@ -48,7 +61,7 @@ function withTimeout(
     if (settled) return;
     settled = true;
     console.error(`⏱️  request timed out after ${REQUEST_TIMEOUT_MS}ms: ${label}`);
-    fn(new Error(`Connection timed out after ${Math.round(REQUEST_TIMEOUT_MS / 1000)}s`), null);
+    fn(unreachableError(`Connection timed out after ${Math.round(REQUEST_TIMEOUT_MS / 1000)}s`), null);
   }, REQUEST_TIMEOUT_MS);
   return function guarded(err?: Error | null, data?: unknown) {
     if (settled) return;
@@ -69,7 +82,7 @@ function handleRequestResponse(fn: (err?: Error | null, data?: unknown) => void)
     const statusCode = typeof res !== "undefined" ? res.statusCode ?? -1 : -1;
 
     if (statusCode === 0 || statusCode === -1) {
-      err = new Error("Connection Failure");
+      err = unreachableError("Connection Failure");
     } else if (statusCode !== 200) {
       const bodyError =
         body && typeof body === "object" ? (body as { Error?: string }).Error : undefined;
@@ -167,18 +180,25 @@ export default function patchBeldexNetServiceUtils() {
       const firstURL = relayUsable && relayURL ? relayURL : primaryURL;
 
       return attempt(firstURL, function (err?: Error | null, data?: unknown) {
-        const canFallBack = !!err && !!relayURL && firstURL !== relayURL;
+        const canFallBack =
+          !!err && (err as RequestError).unreachable === true && !!relayURL && firstURL !== relayURL;
         if (canFallBack) {
           // The primary LWS is unreachable (ISP block / DNS hijack / SNI reset).
           // Retry the same call through the relay, which reaches the LWS from
           // outside the ISP. No user action or extra app required.
           console.warn("↪️  primary LWS unreachable — retrying via relay: " + relayURL);
-          relayUsable = true;
           attempt(relayURL, function (relayErr?: Error | null, relayData?: unknown) {
-            if (relayErr) relayUsable = false; // relay failed too - retry primary next time
+            // Stick to the relay for the rest of the session only once it has
+            // actually answered; a relay that is down too must not be preferred.
+            relayUsable = !relayErr || (relayErr as RequestError).unreachable !== true;
             fn(relayErr, relayData);
           });
           return;
+        }
+        // The relay was tried first (sticky) and could not be reached: go back
+        // to trying the primary first on the next request.
+        if (err && (err as RequestError).unreachable === true && firstURL === relayURL) {
+          relayUsable = false;
         }
         fn(err, data);
       });

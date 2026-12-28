@@ -23,6 +23,7 @@ import {
   isUsingCustomServer,
   getRelayUrl,
   saveRelayUrl,
+  isAcceptableRelayUrl,
 } from "../../../services/runtimeConfig";
 import {
   ProxySettings,
@@ -344,6 +345,12 @@ export default function ServerConfig() {
             variant="outlined"
             sx={{ borderRadius: "0px", textTransform: "none", mt: 1.5 }}
             onClick={async () => {
+              // The relay receives the wallet address and view key, so it has
+              // to be https (plain http only for a relay on this device).
+              if (relayUrl.trim() && !isAcceptableRelayUrl(relayUrl)) {
+                toast("Use an https:// address for the fallback server", false);
+                return;
+              }
               await saveRelayUrl(relayUrl.trim());
               toast(relayUrl.trim() ? "Fallback saved" : "Fallback cleared");
             }}

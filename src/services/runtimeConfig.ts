@@ -64,11 +64,28 @@ export async function loadRuntimeConfig(): Promise<void> {
   cache.loaded = true;
 }
 
-// Effective relay URL: user override, else the build-time default. Empty string
-// means "no relay configured" (fallback disabled).
+// A relay sees every request body - the wallet address and secret view key -
+// so it must be reached over TLS. Plain http is accepted only for a relay on
+// this device (loopback), which never leaves the phone.
+export function isAcceptableRelayUrl(url: string): boolean {
+  const v = (url || "").trim();
+  if (/^https:\/\/[^/\s]+/i.test(v)) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(v);
+}
+
+// Effective relay URL. Empty string means "no relay" (fallback disabled).
+//  - A relay the user typed in Server settings always wins.
+//  - The build-time default relay fronts the DEFAULT server on the DEFAULT
+//    network only. Once the user points the wallet at their own server or
+//    another network it is NOT used: failing over to it would hand the address
+//    and view key to a server the user moved away from, or query the wrong chain.
 export function getRelayUrl(): string {
-  const v = cache.relayUrl ?? (process.env.FALLBACK_RELAY_URL || "");
-  return (v || "").trim().replace(/\/+$/, "");
+  let v: string;
+  if (cache.relayUrl != null) v = cache.relayUrl;
+  else if (isUsingCustomServer()) v = "";
+  else v = process.env.FALLBACK_RELAY_URL || "";
+  v = (v || "").trim().replace(/\/+$/, "");
+  return v && isAcceptableRelayUrl(v) ? v : "";
 }
 
 export async function saveRelayUrl(relayUrl: string): Promise<void> {
