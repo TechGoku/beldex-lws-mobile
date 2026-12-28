@@ -5,15 +5,20 @@ import {
   Typography,
   Input,
   Button,
+  ButtonBase,
   IconButton,
+  Switch,
   useMediaQuery,
 } from "@mui/material";
 import SendIcon from "@mui/icons-material/Send";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import CallMadeIcon from "@mui/icons-material/CallMade";
 import ContactsOutlinedIcon from "@mui/icons-material/ContactsOutlined";
 import BookmarkAddOutlinedIcon from "@mui/icons-material/BookmarkAddOutlined";
+import ContentPasteIcon from "@mui/icons-material/ContentPaste";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import AddressReview from "../../../components/addressReview/AddressReview";
+import { getBdxPriceUsdt } from "../../../services/price";
 import ToastMsg, { ToastMsgRef } from "../../../components/snackbar/ToastMsg"
 import { CoreBridgeInstanceContext } from "../../../CoreBridgeInstanceContext";
 import { useTheme } from "@emotion/react";
@@ -34,7 +39,7 @@ import { tokensEnabled } from "../../../services/network";
 import { hapticSuccess } from "../../../services/haptics";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useNavigate } from "react-router-dom";
-import { copyToClipboard } from "../../../services/clipboard";
+import { copyToClipboard, readClipboard } from "../../../services/clipboard";
 import { recordRegisteredToken, tokensSelector } from "../../../stores/features/tokensSlice";
 import { spendableBalance } from "../../../services/tokenApi";
 import { atomicToDisplay, groupDigits, shortenTokenId } from "../../../utils/tokenAmount";
@@ -198,21 +203,46 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     cb?.(ok);
   };
 
-  const style = {
-    position: "absolute" as "absolute",
-    top: "50%",
-    left: "50%",
-    transform: "translate(-50%, -50%)",
-    width: isMobileMode ? 352 : 552,
-    maxWidth: "92vw",
-    maxHeight: "80vh",
-    overflow: "auto",
-    bgcolor: "background.paper",
-    // border: "2px solid #000",
-    boxShadow: 24,
-    p: 4,
-    borderRadius: "0px",
-  };
+  // Review / progress / success share one surface: a sheet rising from the
+  // bottom edge on phones (within thumb reach), a centred dialog on desktop.
+  const style = isMobileMode
+    ? {
+        position: "absolute" as "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        maxHeight: "92vh",
+        overflow: "auto",
+        bgcolor: "background.paper",
+        borderTop: "1px solid",
+        borderColor: "divider",
+        boxShadow: 24,
+        boxSizing: "border-box" as "border-box",
+        padding: "10px 20px calc(20px + env(safe-area-inset-bottom))",
+        borderRadius: "0px",
+        outline: "none",
+      }
+    : {
+        position: "absolute" as "absolute",
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        width: 552,
+        maxWidth: "92vw",
+        maxHeight: "80vh",
+        overflow: "auto",
+        bgcolor: "background.paper",
+        boxShadow: 24,
+        p: 4,
+        borderRadius: "0px",
+      };
+  // Grab bar that marks the surface as a sheet (phones only).
+  const sheetGrabber = isMobileMode ? (
+    <Box
+      aria-hidden="true"
+      sx={{ width: 36, height: 4, backgroundColor: "divider", margin: "0 auto 14px" }}
+    />
+  ) : null;
 
   const processStepMessageSuffix_byEnumVal: any = {
     0: "", // 'none'
@@ -343,6 +373,21 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     if (recipientRegex.test(value)) {
       setToAddress(value);
     }
+  };
+
+  const pasteAddress = async () => {
+    const text = (await readClipboard()).trim();
+    if (!text) {
+      handleShowToastMsg("Nothing to paste", false);
+      return;
+    }
+    // Same filter as typing: anything that is not an address or BNS name is refused.
+    if (!/^[a-zA-Z0-9._-]*$/.test(text)) {
+      handleShowToastMsg("The clipboard does not hold an address", false);
+      return;
+    }
+    setToAddress(text);
+    setErrAddress("");
   };
 
   const paymentInputChange = (e: any) => {
@@ -859,6 +904,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
   const PaymentSuccessDialog = () => {
     return (
       <Box sx={style} >
+        {sheetGrabber}
         <Typography
           component={"h2"}
           variant="h6"
@@ -957,9 +1003,59 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
   }
 
 
+  // Re-estimated whenever the priority changes, so the fee shown is the one
+  // for the priority that is actually selected.
   useEffect(() => {
     newEstimatedNetworkFeeDisplay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priority]);
+
+  // Fiat estimate for the amount (60s-cached, shared with the dashboard).
+  const [price, setPrice] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getBdxPriceUsdt().then((p) => {
+      if (!cancelled && p !== null) setPrice(p);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const sendTicker = isTokenSend ? selectedAsset!.ticker : "BDX";
+  // "+ 0.0042 BDX EST. FEE" -> "0.0042 BDX"
+  const feeText = estimtionFees.replace(/^\+\s*/, "").replace(/\s*EST\. FEE$/i, "") || "…";
+  // The amount shrinks as it grows so a full-precision figure still fits.
+  const amountFontSize =
+    amount.length <= 7 ? rf(40) : amount.length <= 10 ? rf(32) : amount.length <= 14 ? rf(24) : rf(18);
+
+  // What the confirm button will actually ask for (see authenticate_fn).
+  const confirmLabel =
+    security?.biometryAvailable && (security?.biometricEnabled || !security?.hasPin)
+      ? `Confirm with ${security?.biometryLabel || "biometrics"}`
+      : security?.hasPin
+      ? "Confirm with PIN"
+      : "Confirm send";
+
+  const reviewRowSx = {
+    minHeight: "40px",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "12px",
+  };
+
+  // Amount plus the estimated fee, for the review step. A "send all" leaves
+  // the fee to come out of the amount, so its total is the amount itself.
+  const reviewTotal = (): string => {
+    try {
+      if (isSweepTx) return `${amount} BDX (fee included)`;
+      const total = beldex_amount_format_utils.parseMoney(String(amount)).add(estimationNetworkFees());
+      return `about ${beldex_amount_format_utils.formatMoney(total)} BDX`;
+    } catch {
+      return "";
+    }
+  };
 
   useEffect(() => {
     if (prefill && prefill.address) {
@@ -977,7 +1073,9 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     <Box
       className="sendFund"
       sx={{
-        padding: `0 ${isMobileMode ? '12px' : '20px'}`,
+        padding: isMobileMode ? "8px 12px 14px" : "0 20px",
+        border: isMobileMode ? "1px solid" : "none",
+        borderColor: "divider",
         // On mobile the parent (myWallet Send view) is the single scroll
         // container — this panel must flow naturally, otherwise the two nested
         // `overflow:auto` boxes produce a dual scrollbar. Desktop keeps its own
@@ -1165,6 +1263,10 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
           )}
         </Box>
       )}
+      {/* Registration modes keep the plain balance header; an ordinary send
+          shows the balance under its amount instead. */}
+      {(registrationToggle || tokenToggle) && (
+        <>
       <Box
         mt={2}
         display="flex"
@@ -1196,6 +1298,8 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
           {isTokenSend ? selectedAsset!.ticker : "BDX"}
         </span>
       </Typography>
+        </>
+      )}
 
       {/* Asset picker. Shown only once the wallet actually holds a token, so a
           BDX-only wallet sees the screen it always saw. */}
@@ -1241,91 +1345,328 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
         </Box>
       )}
 
-      <Box mt={1.5} mb={1.5} sx={{ height: "0.2px", backgroundColor: "#8a8a8a" }} />
+      {(registrationToggle || tokenToggle) && (
+        <Box mt={1.5} mb={1.5} sx={{ height: "0.2px", backgroundColor: "#8a8a8a" }} />
+      )}
       {(!registrationToggle && !tokenToggle) ? (
         <>
+          {/* Amount first: the one figure this screen is for. */}
           <Box
-            display="flex"
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
             sx={{
-              width: "72%",
+              mt: 2.5,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "4px",
             }}
           >
             <Typography
-              mt={2}
-              mb={1}
-              sx={{ color: theme.palette.text.primary, fontWeight: 600 }}
+              component="label"
+              htmlFor="send-amount"
+              sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}
             >
               Amount
             </Typography>
-            <Typography
-              mt={2}
-              sx={{ color: "#ff5c5c", fontWeight: 400, fontSize: "0.9rem" }}
-            >
-              {errAmount}
-            </Typography>
-          </Box>
-          <Box
-            display="flex"
-            flexDirection="row"
-            alignItems="center"
-            sx={{ width: "100%" }}
-          >
             <Box
               sx={{
-                backgroundColor: (theme) => theme.palette.mode === "dark" ? "#0a0a0a" : "#f4f4f4",
-                padding: "0 20px",
-                width: "100%",
-                color: "white",
-                borderRadius: "0px",
-                border: errAmount ? "1px solid #ff5c5c" : "none",
+                display: "flex",
+                alignItems: "baseline",
+                justifyContent: "center",
+                gap: "8px",
+                maxWidth: "100%",
+                borderBottom: `1px solid ${errAmount ? "#ff5c5c" : "transparent"}`,
               }}
-              display="flex"
-              flexDirection="row"
-              justifyContent="center"
-              alignItems="center"
             >
               <Input
-                placeholder="00.00"
+                id="send-amount"
+                placeholder="0.00"
                 disableUnderline={true}
-                sx={{
-                  width: "100%",
-                  height: "55px",
-                  color: (theme) => theme.palette.text.secondary,
-                }}
                 value={amount}
                 onChange={(event: any) => numberOnly(event.target.value)}
+                inputProps={{ inputMode: "decimal", autoComplete: "off" }}
+                sx={{
+                  minWidth: 0,
+                  fontSize: amountFontSize,
+                  fontWeight: 700,
+                  lineHeight: 1.2,
+                  color: theme.palette.text.primary,
+                  fontVariantNumeric: "tabular-nums",
+                  // Space Mono is fixed-width, so the field can be exactly as
+                  // wide as its digits and stay centred with the ticker.
+                  "& input": {
+                    width: `${Math.max(amount.length, 4)}ch`,
+                    maxWidth: "100%",
+                    padding: 0,
+                    textAlign: "right",
+                  },
+                }}
+              />
+              <Typography sx={{ fontSize: rf(18), fontWeight: 700, color: "#3ec745", flexShrink: 0 }}>
+                {sendTicker}
+              </Typography>
+            </Box>
+            {price !== null && !isTokenSend && Number(amount) > 0 && (
+              <Typography
+                sx={{ color: theme.palette.text.secondary, fontSize: rf(13), fontVariantNumeric: "tabular-nums" }}
+              >
+                ≈ {(Number(amount) * price).toFixed(2)} USDT
+              </Typography>
+            )}
+            {errAmount && (
+              <Typography role="alert" sx={{ color: "#ff5c5c", fontSize: rf(13), textAlign: "center" }}>
+                {errAmount}
+              </Typography>
+            )}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexWrap: "wrap",
+                columnGap: "4px",
+                color: theme.palette.text.secondary,
+                fontSize: rf(13),
+                fontVariantNumeric: "tabular-nums",
+                textAlign: "center",
+              }}
+            >
+              <span>
+                Available {isTokenSend ? groupDigits(selectedAsset!.amount) : walletDetails.unlocked_balance} {sendTicker}
+              </span>
+              <Button
+                onClick={() =>
+                  setAmount(isTokenSend ? String(selectedAsset!.amount) : walletDetails.unlocked_balance)
+                }
+                sx={{ minHeight: "44px", px: 1.5, color: "#3ec745", fontWeight: 700, fontSize: rf(13) }}
+              >
+                Send all
+              </Button>
+            </Box>
+          </Box>
+
+          {/* Recipient */}
+          <Box
+            sx={{
+              mt: 1,
+              backgroundColor: theme.palette.background.default,
+              border: `1px solid ${errAddress ? "#ff5c5c" : theme.palette.divider}`,
+              padding: "6px 6px 12px 14px",
+            }}
+          >
+            <Box display="flex" flexDirection="row" justifyContent="space-between" alignItems="center">
+              <Typography
+                component="label"
+                htmlFor="send-to"
+                sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}
+              >
+                To
+              </Typography>
+              <Box display="flex" flexDirection="row" alignItems="center">
+                <IconButton
+                  onClick={pasteAddress}
+                  title="Paste address"
+                  aria-label="Paste address"
+                  sx={{ width: 44, height: 44 }}
+                >
+                  <ContentPasteIcon sx={{ fontSize: "1.2rem", color: theme.palette.text.secondary }} />
+                </IconButton>
+                <IconButton
+                  onClick={openSaveAddressPrompt}
+                  title="Save this address"
+                  aria-label="Save this address"
+                  sx={{ width: 44, height: 44 }}
+                >
+                  <BookmarkAddOutlinedIcon sx={{ fontSize: "1.2rem", color: theme.palette.primary.main }} />
+                </IconButton>
+                <IconButton
+                  onClick={() => setAddressBookOpen(true)}
+                  title="Pick a saved address"
+                  aria-label="Pick a saved address"
+                  sx={{ width: 44, height: 44 }}
+                >
+                  <ContactsOutlinedIcon sx={{ fontSize: "1.2rem", color: theme.palette.primary.main }} />
+                </IconButton>
+              </Box>
+            </Box>
+            <Input
+              id="send-to"
+              placeholder="Beldex Address or BNS name"
+              disableUnderline={true}
+              multiline
+              inputProps={{ autoCapitalize: "none", autoCorrect: "off", spellCheck: false }}
+              sx={{
+                width: "100%",
+                minHeight: "64px",
+                maxHeight: "125px",
+                alignItems: "flex-start",
+                color: theme.palette.text.primary,
+                fontSize: rf(14),
+                lineHeight: 1.5,
+                padding: "0 8px 0 0",
+                overflow: "auto",
+                wordBreak: "break-all",
+              }}
+              value={toAddress}
+              onChange={(event: any) => addressInputChange(event)}
+            />
+            {errAddress && (
+              <Typography role="alert" mt={0.5} sx={{ color: "#ff5c5c", fontSize: rf(13) }}>
+                {errAddress}
+              </Typography>
+            )}
+            {/* Live BNS resolution feedback, extension-style */}
+            {bnsResolving && (
+              <Typography mt={1} sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
+                Resolving name…
+              </Typography>
+            )}
+            {bnsResolved && !bnsResolving && (
+              <Box
+                sx={{
+                  mt: 1,
+                  mr: "8px",
+                  pt: 1,
+                  borderTop: `1px solid ${theme.palette.divider}`,
+                }}
+              >
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(12) }}>
+                  ✓ {bnsResolved.name} resolves to
+                </Typography>
+                <Typography sx={{ color: theme.palette.primary.main, fontSize: rf(12), wordBreak: "break-all" }}>
+                  {bnsResolved.address.slice(0, 10)}…{bnsResolved.address.slice(-10)}
+                </Typography>
+              </Box>
+            )}
+            {bnsError && !bnsResolving && (
+              <Typography mt={1} sx={{ color: "#f5a623", fontSize: rf(13) }}>
+                {bnsError}
+              </Typography>
+            )}
+          </Box>
+
+          {/* Options: payment ID, priority, and what the network will charge. */}
+          <Box
+            sx={{
+              mt: 1.5,
+              backgroundColor: theme.palette.background.default,
+              border: `1px solid ${theme.palette.divider}`,
+              padding: "0 14px",
+            }}
+          >
+            {paymentIdToggle ? (
+              <Box sx={{ pt: "4px", pb: "12px" }}>
+                <Box display="flex" flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Typography component="label" htmlFor="send-payment-id" sx={{ fontSize: rf(14) }}>
+                    Payment ID
+                  </Typography>
+                  <Box display="flex" flexDirection="row" alignItems="center">
+                    <Button
+                      onClick={() => generatePaymentId()}
+                      sx={{ minHeight: "44px", color: "#3ec745", fontSize: rf(13) }}
+                    >
+                      Generate
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setPaymentIdToggle(false);
+                        setManualPaymentId("");
+                      }}
+                      sx={{ minHeight: "44px", color: theme.palette.text.secondary, fontSize: rf(13) }}
+                    >
+                      Remove
+                    </Button>
+                  </Box>
+                </Box>
+                <Input
+                  id="send-payment-id"
+                  placeholder="Enter the Payment ID"
+                  disableUnderline={true}
+                  value={manualPaymentId}
+                  inputProps={{ maxLength: 16, autoCapitalize: "none", autoCorrect: "off", spellCheck: false }}
+                  sx={{
+                    width: "100%",
+                    height: "44px",
+                    color: theme.palette.text.primary,
+                    backgroundColor: theme.palette.background.paper,
+                    border: `1px solid ${theme.palette.divider}`,
+                    padding: "0 12px",
+                    fontSize: rf(14),
+                  }}
+                  onChange={(event: any) => paymentInputChange(event)}
+                />
+              </Box>
+            ) : (
+              <ButtonBase
+                onClick={() => setPaymentIdToggle(true)}
+                sx={{
+                  width: "100%",
+                  minHeight: "52px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  fontFamily: "inherit",
+                  fontSize: rf(14),
+                  color: theme.palette.text.primary,
+                }}
+              >
+                <span>Payment ID</span>
+                <Box
+                  component="span"
+                  sx={{ display: "flex", alignItems: "center", gap: "2px", color: theme.palette.text.secondary }}
+                >
+                  Add
+                  <ChevronRightIcon sx={{ fontSize: "1.2rem" }} />
+                </Box>
+              </ButtonBase>
+            )}
+            {/* Priority: 5 = flash, 1 = normal (wallet2.h tx_priority). */}
+            <Box
+              component="label"
+              sx={{
+                minHeight: "56px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                borderTop: `1px solid ${theme.palette.divider}`,
+                cursor: "pointer",
+                userSelect: "none",
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontSize: rf(14) }}>⚡ Flash</Typography>
+                <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(11) }}>
+                  Instant confirmation
+                </Typography>
+              </Box>
+              <Switch
+                checked={priority === 5}
+                onChange={(e: any) => setPriority(e.target.checked ? 5 : 1)}
+                inputProps={{ "aria-label": "Flash, instant confirmation" }}
               />
             </Box>
-            <Button
-              color="info"
-              variant="contained"
-              onClick={() => setAmount(walletDetails.unlocked_balance)}
+            <Box
               sx={{
-                marginLeft: "10px",
-                width: "100px",
-                height: "35px",
-                borderRadius: "0px",
-                fontWeight: 600,
-                color: "white",
+                minHeight: "48px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                borderTop: `1px solid ${theme.palette.divider}`,
               }}
             >
-              Max
-            </Button>
-          </Box>
-          <Box display="flex" flexDirection="row" mb={2} mt={1}>
-            <Typography
-              mr={1}
-              sx={{
-                color: "#8a8a8a",
-                fontSize: rf(14),
-              }}
-            >
-              {estimtionFees}
-            </Typography>
-            {/* <InfoOutlinedIcon sx={{ color: "#8a8a8a", fontSize: rf(18) }} /> */}
+              <Typography sx={{ fontSize: rf(14) }}>Network fee</Typography>
+              <Typography
+                sx={{
+                  color: theme.palette.text.secondary,
+                  fontSize: rf(13),
+                  fontVariantNumeric: "tabular-nums",
+                  textAlign: "right",
+                }}
+              >
+                about {feeText}
+              </Typography>
+            </Box>
           </Box>
         </>
       ) : (
@@ -1341,147 +1682,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
           </Typography>
         </Box>
       )}
-      {(!registrationToggle && !tokenToggle) ? (
-        <>
-          <Box
-            display="flex"
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            sx={
-              {
-                // width: "72%",
-              }
-            }
-          >
-            <Typography
-              component={"span"}
-              sx={{
-                color: theme.palette.text.primary,
-                fontWeight: 600,
-              }}
-            >
-              To
-              {/* <InfoOutlinedIcon
-                sx={{ color: "#8a8a8a", fontSize: rf(14), marginLeft: "6px" }}
-              /> */}
-            </Typography>
-            <Box display="flex" flexDirection="row" alignItems="center">
-              <Typography
-                sx={{ color: "#ff5c5c", fontWeight: 400, fontSize: "0.9rem" }}
-              >
-                {errAddress}
-              </Typography>
-              <IconButton
-                onClick={openSaveAddressPrompt}
-                title="Save this address"
-                sx={{ padding: "4px", marginLeft: "4px" }}
-              >
-                <BookmarkAddOutlinedIcon sx={{ fontSize: "1.2rem", color: theme.palette.primary.main }} />
-              </IconButton>
-              <IconButton
-                onClick={() => setAddressBookOpen(true)}
-                title="Pick a saved address"
-                sx={{ padding: "4px" }}
-              >
-                <ContactsOutlinedIcon sx={{ fontSize: "1.2rem", color: theme.palette.primary.main }} />
-              </IconButton>
-            </Box>
-          </Box>
-
-          <Input
-            placeholder="Beldex Address or BNS name"
-            disableUnderline={true}
-            multiline
-            sx={{
-              width: "100%",
-              minHeight: '110px',
-              maxHeight: "125px",
-              color: theme.palette.text.primary,
-              backgroundColor: (theme) => theme.palette.mode === "dark" ? "#0a0a0a" : "#f4f4f4",
-              padding: "10px 20px",
-              borderRadius: "0px",
-              border: errAddress ? "1px solid #ff5c5c" : "none",
-              overflow: "auto",
-              marginTop: "10px",
-            }}
-            value={toAddress}
-            onChange={(event: any) => addressInputChange(event)}
-          />
-          {/* Live BNS resolution feedback, extension-style */}
-          {bnsResolving && (
-            <Typography mt={1} sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-              Resolving name…
-            </Typography>
-          )}
-          {bnsResolved && !bnsResolving && (
-            <Typography mt={1} sx={{ color: theme.palette.primary.main, fontSize: rf(12), wordBreak: "break-all" }}>
-              ✓ {bnsResolved.name} → {bnsResolved.address.slice(0, 10)}…{bnsResolved.address.slice(-10)}
-            </Typography>
-          )}
-          {bnsError && !bnsResolving && (
-            <Typography mt={1} sx={{ color: "#f5a623", fontSize: rf(13) }}>
-              {bnsError}
-            </Typography>
-          )}
-          {paymentIdToggle ? (
-            <>
-              <Typography
-                mt={2}
-                mb={1}
-                sx={{
-                  color: theme.palette.text.primary,
-                  fontWeight: 600,
-                }}
-              >
-                Enter Payment ID or
-                <span
-                  style={{
-                    color: "#1574ad",
-                    textDecoration: "underline",
-                    marginLeft: "5px",
-                  }}
-                  onClick={() => generatePaymentId()}
-                >
-                  Generate One
-                </span>
-              </Typography>
-
-              <Input
-                placeholder="Enter the Payment ID"
-                disableUnderline={true}
-                value={manualPaymentId}
-                inputProps={{ maxLength: 16 }}
-                sx={{
-                  width: "100%",
-                  height: "55px",
-                  color: theme.palette.text.primary,
-                  backgroundColor: (theme) => theme.palette.mode === "dark" ? "#0a0a0a" : "#f4f4f4",
-                  padding: "0 20px",
-                  borderRadius: "0px",
-                  overflow: "auto",
-                }}
-                onChange={(event: any) => paymentInputChange(event)}
-              />
-            </>
-          ) : (
-            <Typography
-              mt={2}
-              mb={1}
-              sx={{
-                color: "#1574ad",
-                fontWeight: 400,
-                fontSize: "1rem",
-                textDecorationLine: "underline",
-                cursor: "pointer",
-              }}
-              onClick={() => setPaymentIdToggle(true)}
-            >
-              + Add Payment ID
-            </Typography>
-          )}
-        </>
-      ) : registrationToggle ? (
+      {registrationToggle && (
         <>
           <Box
             display="flex"
@@ -1536,58 +1737,16 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
             will submit it as a registration transaction.
           </Typography>
         </>
-      ) : null}
-      {/* Extension-style priority: a single ⚡ Flash checkbox (5 = flash,
-          1 = normal per wallet2.h tx_priority). Masternode registration is
-          always normal priority, so no control is shown on that tab. */}
-      {!registrationToggle && !tokenToggle && (
-        <Box
-          component="label"
-          display="flex"
-          flexDirection="row"
-          alignItems="center"
-          mt={2}
-          sx={{ cursor: "pointer", userSelect: "none", gap: "8px" }}
-        >
-          <Box
-            component="input"
-            type="checkbox"
-            checked={priority === 5}
-            onChange={(e: any) => {
-              setPriority(e.target.checked ? 5 : 1);
-              newEstimatedNetworkFeeDisplay();
-            }}
-            sx={{
-              width: 16,
-              height: 16,
-              margin: 0,
-              accentColor: theme.palette.primary.main,
-            }}
-          />
-          <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(14) }}>
-            ⚡ Flash — instant confirmation
-          </Typography>
-        </Box>
       )}
-      <Box
-        display="flex"
-        flexDirection="row"
-        flexWrap="wrap"
-        justifyContent="center"
-        alignItems="center"
-        gap="20px"
-        mt={'35px'}
-      >
+      <Box display="flex" flexDirection="row" gap="10px" mt={3} mb={1}>
         <Button
-          variant="contained"
-          color="secondary"
+          variant="outlined"
           sx={{
             fontWeight: 600,
-            width: "min(150px, 42vw)",
-            height: "45px",
+            flex: "0 0 34%",
+            minWidth: 0,
+            height: "52px",
             borderRadius: "0px",
-            // color: "white",
-            color: theme.palette.text.primary,
           }}
           onClick={clearStates}
         >
@@ -1597,18 +1756,16 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
           variant="contained"
           color="primary"
           sx={{
-            fontWeight: 600,
-            width: "min(150px, 42vw)",
-            height: "45px",
-            // borderRadius: "0px",
+            fontWeight: 700,
+            flex: 1,
+            minWidth: 0,
+            height: "52px",
+            fontSize: rf(16),
             borderRadius: "0px",
-
-            // color: theme.palette.text.primary,
           }}
           onClick={() => sendFundFieldValidation()}
         >
-          <CallMadeIcon sx={{ marginRight: '7px' }} />
-          {registrationToggle || tokenToggle ? "Register" : "Send"}
+          {registrationToggle || tokenToggle ? "Register" : "Review"}
         </Button>
       </Box>
 
@@ -1621,18 +1778,21 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
       >
         {txnStatus !== "success" ?
           <Box sx={style}>
-            {/* Extension review modal: recipient in a green dashed box, detail
-                rows, and the irreversibility warning before confirming. */}
+            {sheetGrabber}
+            {/* Review: the amount, the full recipient address with both ends
+                marked, the costs, and the irreversibility warning. */}
             <Typography
               id="modal-modal-title"
+              component="h2"
               sx={{
                 fontFamily: "'Michroma', 'Poppins', sans-serif",
                 textTransform: "uppercase",
                 letterSpacing: "1px",
-                fontSize: rf(17),
+                fontSize: rf(15),
+                margin: 0,
               }}
             >
-              Review Transaction
+              {tokenToggle || isRegister ? "Review Transaction" : "Review and send"}
             </Typography>
             {tokenToggle ? (
               <>
@@ -1691,84 +1851,116 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
               </>
             ) : (
               <>
-                {looksLikeBnsName(toAddress) && bnsResolved && (
+                <Box
+                  sx={{
+                    mt: 2,
+                    display: "flex",
+                    alignItems: "baseline",
+                    flexWrap: "wrap",
+                    columnGap: "8px",
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: rf(30),
+                      fontWeight: 700,
+                      lineHeight: 1.2,
+                      fontVariantNumeric: "tabular-nums",
+                      wordBreak: "break-all",
+                    }}
+                  >
+                    {amount}
+                  </Typography>
+                  <Typography sx={{ fontSize: rf(16), fontWeight: 700, color: theme.palette.primary.main }}>
+                    {sendTicker}
+                  </Typography>
+                </Box>
+                {price !== null && !isTokenSend && Number(amount) > 0 && (
+                  <Typography
+                    sx={{ color: theme.palette.text.secondary, fontSize: rf(13), fontVariantNumeric: "tabular-nums" }}
+                  >
+                    ≈ {(Number(amount) * price).toFixed(2)} USDT
+                  </Typography>
+                )}
+
+                {/* full address, untruncated — this is exactly what receives the funds */}
+                <Box
+                  sx={{
+                    mt: 2,
+                    padding: "12px 14px",
+                    border: `1px solid ${theme.palette.divider}`,
+                    backgroundColor: theme.palette.background.default,
+                  }}
+                >
                   <Box
                     sx={{
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "baseline",
-                      mt: 2,
+                      gap: "12px",
+                      color: theme.palette.text.secondary,
+                      fontSize: rf(13),
                     }}
                   >
-                    <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                      BNS name
-                    </Typography>
-                    <Typography sx={{ color: theme.palette.primary.main, fontWeight: 700, fontSize: rf(14) }}>
-                      {bnsResolved.name}
-                    </Typography>
+                    <span>{looksLikeBnsName(toAddress) && bnsResolved ? "BNS name resolves to" : "Recipient"}</span>
+                    {looksLikeBnsName(toAddress) && bnsResolved && (
+                      <Box
+                        component="span"
+                        sx={{
+                          color: theme.palette.primary.main,
+                          fontWeight: 700,
+                          textAlign: "right",
+                          wordBreak: "break-all",
+                        }}
+                      >
+                        {bnsResolved.name}
+                      </Box>
+                    )}
                   </Box>
-                )}
-                <Typography mt={2} sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                  {looksLikeBnsName(toAddress) && bnsResolved ? "Resolves to" : "Recipient"}
-                </Typography>
-                {/* full address, untruncated — this is exactly what receives the funds */}
-                <Typography
-                  id="modal-modal-description"
-                  sx={{
-                    mt: 1,
-                    padding: "12px",
-                    border: `1px dashed ${theme.palette.primary.main}`,
-                    backgroundColor: theme.palette.mode === "dark" ? "#0d0d0d" : "#fbfbfb",
-                    color: theme.palette.primary.main,
-                    fontSize: rf(12),
-                    lineHeight: 1.7,
-                    wordBreak: "break-all",
-                  }}
-                >
-                  {effectiveToAddress()}
-                </Typography>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    mt: 2,
-                    pb: 1,
-                    borderBottom: `1px solid ${theme.palette.divider}`,
-                  }}
-                >
-                  <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                    Amount
-                  </Typography>
-                  <Typography sx={{ fontWeight: 700, fontSize: rf(14) }}>
-                    {amount} {isTokenSend ? selectedAsset!.ticker : "BDX"}
+                  <Box id="modal-modal-description" sx={{ mt: 1 }}>
+                    <AddressReview address={effectiveToAddress()} />
+                  </Box>
+                  <Typography sx={{ mt: 1, color: theme.palette.text.secondary, fontSize: rf(12), lineHeight: 1.4 }}>
+                    Check the first and last characters against the address you were given.
                   </Typography>
                 </Box>
-                {/* Two units on one screen, so the fee's is named explicitly. */}
-                {isTokenSend && (
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mt: 1 }}>
+
+                <Box sx={{ mt: 1.5, fontVariantNumeric: "tabular-nums" }}>
+                  {paymentIdToggle && manualPaymentId && (
+                    <Box sx={reviewRowSx}>
+                      <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13), flexShrink: 0 }}>
+                        Payment ID
+                      </Typography>
+                      <Typography sx={{ fontSize: rf(13), wordBreak: "break-all", textAlign: "right" }}>
+                        {manualPaymentId}
+                      </Typography>
+                    </Box>
+                  )}
+                  <Box sx={reviewRowSx}>
                     <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                      Network fee
+                      Priority
                     </Typography>
-                    <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                      paid in BDX
+                    <Typography sx={{ fontSize: rf(14) }}>
+                      {priority === 5 ? "⚡ Flash (instant)" : "Normal"}
                     </Typography>
                   </Box>
-                )}
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    mt: 1.5,
-                  }}
-                >
-                  <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13) }}>
-                    Priority
-                  </Typography>
-                  <Typography sx={{ fontSize: rf(14) }}>
-                    {priority === 5 ? "⚡ Flash (instant)" : "Normal"}
-                  </Typography>
+                  {/* Two units on one screen, so the fee's is named explicitly. */}
+                  <Box sx={reviewRowSx}>
+                    <Typography sx={{ color: theme.palette.text.secondary, fontSize: rf(13), flexShrink: 0 }}>
+                      Network fee
+                    </Typography>
+                    <Typography sx={{ fontSize: rf(14), textAlign: "right" }}>
+                      about {feeText}{isTokenSend ? " (paid in BDX)" : ""}
+                    </Typography>
+                  </Box>
+                  {!isTokenSend && reviewTotal() && (
+                    <Box sx={{ ...reviewRowSx, borderTop: `1px solid ${theme.palette.divider}` }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: rf(14), flexShrink: 0 }}>Total</Typography>
+                      <Typography sx={{ fontWeight: 700, fontSize: rf(14), textAlign: "right" }}>
+                        {reviewTotal()}
+                      </Typography>
+                    </Box>
+                  )}
                 </Box>
               </>
             )}
@@ -1777,36 +1969,30 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
               before confirming.
             </Typography>
             {txnStatus === 'confirmation' ?
-              <Box
-                display="flex"
-                flexDirection="row"
-                justifyContent="center"
-                alignItems="center"
-                gap="10px"
-                mt={3}
-              >
-                <Button
-                  variant="outlined"
-                  fullWidth
-                  sx={{
-                    fontWeight: 600,
-                    height: "45px",
-                  }}
-                  onClick={handleClose}
-                >
-                  Cancel
-                </Button>
+              <Box display="flex" flexDirection="column" gap="4px" mt={2.5}>
                 <Button
                   variant="contained"
                   color="primary"
                   fullWidth
                   sx={{
-                    fontWeight: 600,
-                    height: "45px",
+                    fontWeight: 700,
+                    height: "52px",
+                    fontSize: rf(16),
                   }}
                   onClick={() => intiate_transaction()}
                 >
-                  Confirm send
+                  {confirmLabel}
+                </Button>
+                <Button
+                  fullWidth
+                  sx={{
+                    fontWeight: 700,
+                    height: "46px",
+                    color: theme.palette.text.secondary,
+                  }}
+                  onClick={handleClose}
+                >
+                  Cancel
                 </Button>
               </Box>
               :
