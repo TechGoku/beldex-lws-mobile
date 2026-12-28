@@ -9,7 +9,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../components/backButton/BackButton";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import EditIcon from "@mui/icons-material/Edit";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
@@ -132,13 +132,7 @@ export default function AccountDetails() {
       }}
     >
       <Box sx={{ padding: isMobileMode ? "0" : "25px" }}>
-        <Box sx={{ display: "flex", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => navigate(-1)}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>Back</Typography>
-        </Box>
+        <BackButton onClick={() => navigate(-1)} />
 
         <Box sx={{ maxWidth: 620, mx: "auto", mt: 3, px: isMobileMode ? 2 : 0 }}>
           <Typography sx={{ fontWeight: 700, fontSize: "1.3rem" }}>Account Details</Typography>

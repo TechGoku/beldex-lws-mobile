@@ -7,7 +7,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../components/backButton/BackButton";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import ContactsOutlinedIcon from "@mui/icons-material/ContactsOutlined";
@@ -104,13 +104,7 @@ const Settings = () => {
       }}
     >
       <Box sx={{ padding: isMobileMode ? "0" : "25px" }}>
-        <Box sx={{ display: "flex", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => (showAbout ? setShowAbout(false) : navigate(-1))}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>Back</Typography>
-        </Box>
+        <BackButton onClick={() => (showAbout ? setShowAbout(false) : navigate(-1))} />
 
         {showAbout ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>

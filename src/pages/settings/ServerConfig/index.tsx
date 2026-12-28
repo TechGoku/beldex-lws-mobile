@@ -10,7 +10,7 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../../components/backButton/BackButton";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { useNavigate } from "react-router-dom";
 import ToastMsg, { ToastMsgRef } from "../../../components/snackbar/ToastMsg";
@@ -255,15 +255,7 @@ export default function ServerConfig() {
       }}
     >
       <Box sx={{ padding: isMobileMode ? "0" : "25px" }}>
-        <Box sx={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => navigate(-1)}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>
-            Back
-          </Typography>
-        </Box>
+        <BackButton onClick={() => navigate(-1)} />
 
         <Box sx={{ maxWidth: 560, mx: "auto", mt: 4, px: isMobileMode ? 2 : 0 }}>
           <Typography sx={{ fontWeight: 700, fontSize: "1.3rem", mb: 1 }}>

@@ -1,5 +1,5 @@
 import { Box, Typography, useMediaQuery, useTheme } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../../components/backButton/BackButton";
 import { useNavigate } from "react-router-dom";
 import TransactionHistory from "./index";
 
@@ -31,15 +31,7 @@ export default function TransactionsPage() {
           flexDirection: "column",
         }}
       >
-        <Box sx={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => navigate(-1)}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>
-            Back
-          </Typography>
-        </Box>
+        <BackButton onClick={() => navigate(-1)} />
         {/* fills the rest of the frame; the list scrolls internally.
             Export-CSV lives here (full-page view), not on the compact dashboard. */}
         <TransactionHistory showExport />

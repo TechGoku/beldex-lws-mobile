@@ -10,7 +10,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import OutboundIcon from "@mui/icons-material/Outbound";
+import BackButton from "../../components/backButton/BackButton";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -126,13 +126,7 @@ export default function Wallets() {
       }}
     >
       <Box sx={{ padding: isMobileMode ? "0" : "25px" }}>
-        <Box sx={{ display: "flex", alignItems: "center" }}>
-          <OutboundIcon
-            sx={{ transform: "rotate(225deg)", fontSize: "2rem", cursor: "pointer" }}
-            onClick={() => navigate(-1)}
-          />
-          <Typography ml={1} sx={{ fontWeight: 600 }}>Back</Typography>
-        </Box>
+        <BackButton onClick={() => navigate(-1)} />
 
         <Box sx={{ maxWidth: 620, mx: "auto", mt: 3, px: isMobileMode ? 2 : 0 }}>
           <Box display="flex" alignItems="center" justifyContent="space-between">
