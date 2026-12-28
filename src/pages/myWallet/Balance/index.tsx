@@ -215,11 +215,13 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
   return (
     <Box className="balanceWrapper" sx={{
       background: (theme) => theme.palette.background.paper,
+      border: '1px solid',
+      borderColor: 'divider',
       borderRadius: '0px',
       // Tighter on small phones so the card's inner content keeps its width
       // (the sync line no longer wraps at ~320px) and the dashboard reads less
       // boxed-in; full padding again from the sm breakpoint up.
-      padding: { xs: '18px', sm: '24px' },
+      padding: { xs: '16px 14px', sm: '24px' },
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'flex-start',
@@ -238,7 +240,7 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
           <Typography sx={{
             fontWeight: 400,
             color: (theme) => theme.palette.text.secondary,
-            fontSize: rf(18),
+            fontSize: rf(14),
             paddingLeft: '10px'
           }}>Balance</Typography>
         </Box>
@@ -256,7 +258,8 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
-            padding: '3px 8px',
+            minHeight: '30px',
+            padding: '3px 10px',
             border: '1px solid',
             borderColor: (theme) => theme.palette.divider,
             color: (theme) => theme.palette.text.secondary,
@@ -269,24 +272,27 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
       </Box>
 
       <Box sx={{
-        display: 'flex', alignItems: 'baseline', marginTop: '12px',
+        display: 'flex', alignItems: 'baseline', marginTop: '10px',
         flexWrap: 'wrap', maxWidth: '100%'
       }}>
         <Typography sx={{
-          fontWeight: 600,
-          fontSize: { xs: '1.3rem', sm: '1.5rem' },
+          fontWeight: 700,
+          // The figure the screen exists for: largest thing on the dashboard.
+          fontSize: { xs: rf(26), sm: '1.9rem' },
           color: (theme) => theme.palette.text.primary,
           lineHeight: 1.2,
           wordBreak: 'break-all',
+          fontVariantNumeric: 'tabular-nums',
           minWidth: 0
         }}>
           {mask(totalBalance || '0')}
         </Typography>
         <Typography
           sx={{
-            fontWeight: 600,
+            fontWeight: 700,
+            fontSize: rf(16),
             color: (theme) => theme.palette.primary.main,
-            marginLeft: '12px',
+            marginLeft: '8px',
             lineHeight: 1.2
           }}
         >
@@ -296,7 +302,8 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
           size="small"
           onClick={toggleHideBalance}
           title={hideBalance ? 'Show balance' : 'Hide balance'}
-          sx={{ marginLeft: '6px', color: (theme) => theme.palette.text.secondary }}
+          aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
+          sx={{ marginLeft: '2px', width: 40, height: 40, alignSelf: 'center', color: (theme) => theme.palette.text.secondary }}
         >
           {hideBalance
             ? <VisibilityOffOutlinedIcon sx={{ fontSize: '1.1rem' }} />
@@ -319,18 +326,21 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
         </Typography>
       )}
       {showBreakdown && (<>
-      <Box sx={{ marginBottom: '16px' }} />
+      <Box sx={{ marginBottom: '12px' }} />
 
       <Box sx={{
         backgroundColor: (theme) => theme.palette.background.default,
+        border: '1px solid',
+        borderColor: 'divider',
         borderRadius: '0px',
-        padding: { xs: '14px 16px', sm: '16px 20px' },
+        fontVariantNumeric: 'tabular-nums',
+        padding: { xs: '12px 14px', sm: '16px 20px' },
         display: 'flex',
-        // Stack the two balance rows on phones so long amounts never collide;
-        // side by side again from md up.
-        flexDirection: { xs: 'column', md: 'row' },
-        alignItems: { xs: 'stretch', md: 'center' },
-        gap: { xs: 1.5, md: 6 },
+        // Stack the two balance rows so long amounts never collide; side by
+        // side only on very wide windows, where both fit on one line.
+        flexDirection: { xs: 'column', xl: 'row' },
+        alignItems: { xs: 'stretch', xl: 'center' },
+        gap: { xs: 1.5, xl: 6 },
         width: '100%',
         maxWidth: '100%',
         boxSizing: 'border-box',
@@ -409,7 +419,9 @@ export default function Balance({ refreshSignal }: { refreshSignal?: number } = 
             marginTop: '12px',
             width: '100%',
             backgroundColor: (theme) => theme.palette.background.default,
-            padding: { xs: '12px 16px', sm: '14px 20px' },
+            border: '1px solid',
+            borderColor: 'divider',
+            padding: { xs: '12px 14px', sm: '14px 20px' },
             boxSizing: 'border-box',
           }}
         >

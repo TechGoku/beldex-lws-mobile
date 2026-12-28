@@ -1,6 +1,8 @@
 import { Box, Button, Fade, Typography, useTheme } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import BackButton from "../../components/backButton/BackButton";
 import { useState, useEffect } from "react";
 import SendFund from "./SendFund";
 import Balance from "./Balance";
@@ -75,20 +77,9 @@ const MyWallet = () => {
   // buttons, scrollable history) with Send and Receive as separate views.
   // Contacts live in the side drawer; there is no bottom tab bar.
   if (isMobileMode) {
-    const backRow = (
-      <Box
-        onClick={() => setView("home")}
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          cursor: "pointer",
-          mb: 1.5,
-          width: "fit-content",
-        }}
-      >
-        <ArrowBackIcon sx={{ fontSize: "1.2rem" }} />
-        <Typography sx={{ fontWeight: 700 }}>Back</Typography>
+    const viewBar = (title: string) => (
+      <Box sx={{ mb: 1.5 }}>
+        <BackButton onClick={() => setView("home")} title={title} />
       </Box>
     );
 
@@ -119,19 +110,21 @@ const MyWallet = () => {
                     fullWidth
                     variant="contained"
                     color="primary"
+                    startIcon={<ArrowUpwardIcon />}
                     sx={{ height: "48px", fontSize: rf(15) }}
                     onClick={() => setView("send")}
                   >
-                    ↑ Send
+                    Send
                   </Button>
                   <Button
                     fullWidth
                     variant="contained"
                     color="primary"
+                    startIcon={<ArrowDownwardIcon />}
                     sx={{ height: "48px", fontSize: rf(15) }}
                     onClick={() => setView("receive")}
                   >
-                    ↓ Receive
+                    Receive
                   </Button>
                 </Box>
                 {/* History gets the vertical space left; its list scrolls */}
@@ -140,17 +133,8 @@ const MyWallet = () => {
             )}
 
             {view === "send" && (
-              <Box
-                sx={{
-                  flex: 1,
-                  minHeight: 0,
-                  overflowY: "auto",
-                  background: theme.palette.success.main,
-                  borderRadius: "0px",
-                  padding: "12px 4px",
-                }}
-              >
-                <Box sx={{ px: "12px" }}>{backRow}</Box>
+              <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                {viewBar("Send")}
                 <SendFund
                   prefill={sendPrefill}
                   onPrefillConsumed={() => setSendPrefill(null)}
@@ -160,7 +144,7 @@ const MyWallet = () => {
 
             {view === "receive" && (
               <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                {backRow}
+                {viewBar("Receive")}
                 <WalletAddressAndKeys />
               </Box>
             )}

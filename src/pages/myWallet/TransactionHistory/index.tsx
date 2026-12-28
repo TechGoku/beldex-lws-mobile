@@ -242,8 +242,10 @@ export default function TransactionHistory(
   return (
     <Box
       sx={{
-        background: (theme) => theme.palette.success.light,
-        padding: "20px",
+        background: (theme) => theme.palette.background.paper,
+        border: "1px solid",
+        borderColor: "divider",
+        padding: { xs: "14px", sm: "20px" },
         borderRadius: "0px",
         // Fill the tab frame so only the list inside scrolls (extension
         // .history-card behavior).
@@ -274,9 +276,13 @@ export default function TransactionHistory(
             alignItems="center"
           >
             <Typography
+              component="h2"
               sx={{
-                fontWeight: 600,
-                fontSize: rf(18),
+                fontFamily: "'Michroma', 'Poppins', sans-serif",
+                textTransform: "uppercase",
+                letterSpacing: "1px",
+                fontSize: rf(12),
+                margin: 0,
                 color: (theme) => theme.palette.text.primary,
               }}
             >
@@ -316,8 +322,8 @@ export default function TransactionHistory(
           <Box mt={1.5} sx={{ display: "flex", gap: "6px" }}>
             {([
               ["all", "All"],
-              ["in", "↓ Received"],
-              ["out", "↑ Sent"],
+              ["in", "Received"],
+              ["out", "Sent"],
             ] as const).map(([key, text]) => (
               <Box
                 key={key}
@@ -328,7 +334,8 @@ export default function TransactionHistory(
                   background: "transparent",
                   fontFamily: "'Space Mono', monospace",
                   fontSize: rf(12),
-                  padding: "4px 10px",
+                  minHeight: "32px",
+                  padding: "4px 12px",
                   border: "1px solid",
                   borderColor: (theme: any) =>
                     txFilter === key ? theme.palette.primary.main : theme.palette.divider,
@@ -340,14 +347,15 @@ export default function TransactionHistory(
               </Box>
             ))}
           </Box>
-          <Box mt={2}
+          <Box mt={1}
             sx={{
               // The list gets exactly the vertical space left in the card;
               // its own content scrolls (extension .history-card).
               flex: 1,
               minHeight: 0,
               overflowY: "auto",
-              padding: "0 10px",
+              overflowX: "hidden",
+              padding: "0 2px",
               '&::-webkit-scrollbar': {
                 width: '6px',
               },

@@ -67,14 +67,23 @@ export default function LockScreen() {
           <LogoWhite sx={{ width: "3.5em", height: "3.5em" }} />
         )}
       </Box>
-      <Typography sx={{ fontWeight: 700, fontSize: "1.2rem", mb: 1 }}>
+      <Typography
+        component="h1"
+        sx={{
+          fontFamily: "'Michroma', 'Poppins', sans-serif",
+          textTransform: "uppercase",
+          letterSpacing: "1px",
+          fontSize: "1.05rem",
+          mb: 1,
+        }}
+      >
         Wallet Locked
       </Typography>
       <Typography
         sx={{
           color: error ? "#ff5c5c" : theme.palette.text.secondary,
-          mb: 5,
-          fontSize: "0.95rem",
+          mb: 4,
+          fontSize: "0.9rem",
           textAlign: "center",
           minHeight: "1.4em",
         }}

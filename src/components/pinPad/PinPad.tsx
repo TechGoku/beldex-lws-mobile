@@ -38,10 +38,12 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
     <Box sx={{ width: "100%", maxWidth: 320, mx: "auto" }}>
       {/* progress dots */}
       <Box
+        role="img"
+        aria-label={`${value.length} of ${PIN_LENGTH} digits entered`}
         sx={{
           display: "flex",
           justifyContent: "center",
-          gap: 2,
+          gap: "18px",
           mb: 5,
           animation: error ? "pinShake 0.4s" : "none",
           "@keyframes pinShake": {
@@ -57,8 +59,9 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
             <Box
               key={i}
               sx={{
-                width: 16,
-                height: 16,
+                width: 14,
+                height: 14,
+                boxSizing: "border-box",
                 borderRadius: "50%",
                 transition: "all 0.15s",
                 backgroundColor: error
@@ -67,7 +70,7 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
                   ? "#3ec745"
                   : "transparent",
                 border: (theme) =>
-                  `2px solid ${error ? "#ff5c5c" : filled ? "#3ec745" : theme.palette.text.secondary}`,
+                  `1.5px solid ${error ? "#ff5c5c" : filled ? "#3ec745" : theme.palette.text.secondary}`,
               }}
             />
           );
@@ -75,27 +78,34 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
       </Box>
 
       {/* keypad */}
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 2 }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: "14px 20px",
+          justifyItems: "center",
+        }}
+      >
         {keys.map((k) => (
-          <PadButton key={k} onClick={() => press(k)} disabled={disabled}>
+          <PadButton key={k} label={`Digit ${k}`} onClick={() => press(k)} disabled={disabled}>
             {k}
           </PadButton>
         ))}
 
         {/* bottom-left: biometric or blank */}
         {onBiometric ? (
-          <PadButton onClick={onBiometric} disabled={disabled} variant="icon">
+          <PadButton label="Unlock with biometrics" onClick={onBiometric} disabled={disabled} variant="icon">
             <FingerprintIcon sx={{ fontSize: rf(30), color: "#3ec745" }} />
           </PadButton>
         ) : (
           <Box />
         )}
 
-        <PadButton onClick={() => press("0")} disabled={disabled}>
+        <PadButton label="Digit 0" onClick={() => press("0")} disabled={disabled}>
           0
         </PadButton>
 
-        <PadButton onClick={backspace} disabled={disabled} variant="icon">
+        <PadButton label="Delete last digit" onClick={backspace} disabled={disabled} variant="icon">
           <BackspaceOutlinedIcon sx={{ fontSize: rf(26) }} />
         </PadButton>
       </Box>
@@ -105,21 +115,33 @@ export default function PinPad({ value, onChange, onBiometric, error, disabled }
 
 interface PadButtonProps {
   children: React.ReactNode;
+  label: string;
   onClick: () => void;
   disabled?: boolean;
   variant?: "digit" | "icon";
 }
 
-function PadButton({ children, onClick, disabled, variant = "digit" }: PadButtonProps) {
+function PadButton({ children, label, onClick, disabled, variant = "digit" }: PadButtonProps) {
   return (
     <ButtonBase
       onClick={onClick}
       disabled={disabled}
+      aria-label={label}
       centerRipple
       sx={{
-        height: 72,
+        // A true circle that still fits three across on a 320px phone.
+        width: "min(76px, 20vw)",
+        height: "min(76px, 20vw)",
         borderRadius: "50%",
         opacity: disabled ? 0.4 : 1,
+        // Digit keys sit on a panel-coloured disc; the two icon keys stay bare.
+        ...(variant === "digit"
+          ? {
+              backgroundColor: "background.paper",
+              border: "1px solid",
+              borderColor: "divider",
+            }
+          : {}),
         // Material ripple gives real touch feedback; keep a subtle pressed
         // tint as well so it reads even on slow devices.
         "&:active": {
@@ -130,7 +152,17 @@ function PadButton({ children, onClick, disabled, variant = "digit" }: PadButton
         },
       }}
     >
-      <Typography sx={{ fontSize: rf(28), fontWeight: 500, color: "text.primary" }}>
+      <Typography
+        component="span"
+        sx={{
+          fontSize: rf(28),
+          fontWeight: 400,
+          lineHeight: 1,
+          color: "text.primary",
+          fontVariantNumeric: "tabular-nums",
+          display: "flex",
+        }}
+      >
         {children}
       </Typography>
     </ButtonBase>

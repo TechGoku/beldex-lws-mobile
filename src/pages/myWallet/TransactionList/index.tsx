@@ -3,6 +3,8 @@ import { rf } from "../../../utils/responsiveFont";
 import "./styles.scss";
 import { Box, IconButton, Typography } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import EmptyTransactions from "../../../icons/EmptyTransactionsDark";
 import { useTheme } from "@emotion/react";
 import { useAppSelector } from "../../../stores/hooks";
@@ -137,7 +139,11 @@ export default function TransactionList(props: any) {
           const pending =
             transaction.hasOwnProperty("isJustSentTransaction") ||
             !transaction.isConfirmed;
-          const accent = outgoing ? "#ff5c5c" : "#3ec745";
+          // Money in is green; money out stays in the plain text colour, so
+          // red keeps meaning "something went wrong".
+          const accent = outgoing ? theme.palette.text.primary : "#3ec745";
+          const hash = String(transaction.hash || "");
+          const shortHash = hash.length > 14 ? `${hash.slice(0, 6)}…${hash.slice(-4)}` : hash;
           return (
             <Box
               display="flex"
@@ -145,10 +151,10 @@ export default function TransactionList(props: any) {
               alignItems="center"
               key={index}
               sx={{
-                padding: "9px 4px",
-                borderBottom: `1px solid ${
-                  theme.palette.mode === "dark" ? "#191919" : "#ececec"
-                }`,
+                minHeight: "58px",
+                padding: "8px 2px",
+                gap: "12px",
+                borderBottom: `1px solid ${theme.palette.divider}`,
                 cursor: "pointer",
                 "&:last-child": { borderBottom: "none" },
               }}
@@ -156,50 +162,49 @@ export default function TransactionList(props: any) {
             >
               <Box
                 sx={{
-                  width: 26,
-                  height: 26,
-                  marginRight: "10px",
+                  width: 36,
+                  height: 36,
+                  boxSizing: "border-box",
                   flex: "none",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: rf(13),
-                  border: `1px solid ${accent}`,
+                  border: `1px solid ${theme.palette.divider}`,
                   color: accent,
                 }}
               >
-                {outgoing ? "↑" : "↓"}
+                {outgoing
+                  ? <ArrowUpwardIcon sx={{ fontSize: "1.05rem" }} />
+                  : <ArrowDownwardIcon sx={{ fontSize: "1.05rem" }} />}
               </Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography sx={{ fontSize: rf(14), fontWeight: 700, lineHeight: 1.3 }}>
+                  {outgoing ? "Sent" : "Received"}
+                </Typography>
                 <Typography
                   sx={{
-                    fontSize: rf(10),
+                    fontSize: rf(11),
                     color: theme.palette.text.secondary,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                   }}
-                  title={transaction.hash}
+                  title={hash}
                 >
-                  {transaction.hash}
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: rf(10),
-                    color: pending ? "#f5a623" : theme.palette.text.secondary,
-                  }}
-                >
-                  {pending ? "⏳ pending" : timeAgo(transaction.timestamp)}
+                  <Box component="span" sx={{ color: pending ? "#f5a623" : "inherit" }}>
+                    {pending ? "Pending" : timeAgo(transaction.timestamp)}
+                  </Box>
+                  {shortHash ? ` · ${shortHash}` : ""}
                 </Typography>
               </Box>
               <Typography
                 sx={{
                   fontWeight: 700,
-                  fontSize: rf(13),
+                  fontSize: rf(14),
                   textAlign: "right",
                   flex: "none",
                   color: accent,
-                  marginLeft: "8px",
+                  fontVariantNumeric: "tabular-nums",
                 }}
               >
                 {outgoing ? "−" : "+"}
@@ -210,11 +215,12 @@ export default function TransactionList(props: any) {
               <IconButton
                 size="small"
                 title="Transaction details"
+                aria-label="Transaction details"
                 sx={{
                   flex: "none",
-                  marginLeft: "4px",
+                  marginLeft: "-8px",
                   color: theme.palette.text.secondary,
-                  padding: "2px",
+                  padding: "8px",
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
