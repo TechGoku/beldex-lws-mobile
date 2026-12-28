@@ -24,7 +24,7 @@ A new "Saved Addresses" feature was added for the mobile apps:
 * **Settings → Manage Saved Addresses** opens the full address book to add, edit, or delete entries directly.
 * Storage: `src/services/addressBookStorage.ts` (Capacitor Preferences read/write) and `src/stores/features/addressBookSlice.ts` (Redux Toolkit slice + thunks). Data lives only on the device — it is never sent to the LWS server.
 
-On mobile the wallet uses a **bottom tab layout** (Wallet / Send / Contacts / History) instead of the web's single scrolling page — see `src/components/bottomNav/BottomNav.tsx` and the mobile branch of `src/pages/myWallet/index.tsx`.
+On mobile the wallet is one dashboard with **Send** and **Receive** as separate views and a side drawer for everything else — see the mobile branch of `src/pages/myWallet/index.tsx` and `src/components/sideDrawer/SideDrawer.tsx`.
 
 ---
 
@@ -32,11 +32,23 @@ On mobile the wallet uses a **bottom tab layout** (Wallet / Send / Contacts / Hi
 
 Access to the app can be gated behind a PIN and, where available, device biometrics (Face ID / Touch ID / fingerprint).
 
-* **Settings → Security (PIN & Biometrics)**: enable App Lock (sets a 6-digit PIN), change the PIN, and toggle biometric unlock.
-* When enabled, the app shows a full-screen lock (`src/pages/lock/index.tsx`) on launch and whenever it returns from the background. Unlock with the PIN, or biometrics if enabled.
-* The PIN is never stored in plaintext — a random salt plus `SHA-256(salt+pin)` is kept in Capacitor Preferences (`src/services/appLockStorage.ts`). This is an access gate, not wallet-key encryption.
-* Biometrics use `@aparajita/capacitor-biometric-auth` (`src/services/biometric.ts`), pinned to **v8.x for Capacitor 6**. It degrades gracefully: on web, or on a device with no enrolled biometrics, the option is shown disabled and only the PIN is used.
+* **Settings → Security (PIN & Biometrics)**: enable App Lock (sets a 6-digit PIN), change the PIN, toggle biometric unlock, pick the auto-lock delay, and switch Screen Protection on or off. Disabling the lock or changing the PIN asks for the current PIN first.
+* When enabled, the app shows a full-screen lock (`src/pages/lock/index.tsx`) on launch, whenever it returns from the background, and after the idle delay on any screen. Unlock with the PIN, or biometrics if enabled.
+* **Attempt limit**: five wrong PINs are free; after that each further miss forces a wait (30 s, 1 min, 5 min, 15 min, 1 h). The counter is stored, so restarting the app does not reset it, and every PIN prompt shares it (`checkPin` in `src/services/appLockStorage.ts`).
+* **Saved wallets are encrypted under the PIN** (`src/services/keyVault.ts`). While a PIN is set, the wallet list is stored only as AES-256-GCM ciphertext under a random 256-bit key, and that key is stored only wrapped by a key derived from the PIN (PBKDF2-HMAC-SHA256, 600,000 rounds). All of it sits inside Keystore/Keychain-backed secure storage, so reading the wallets needs the device's secure storage *and* the PIN. Wallet keys are read into memory only after the app is unlocked.
+  * Limits worth knowing: a 6-digit PIN has a million values, so this layer is as strong as secure storage plus the attempt limit make it. While **biometric unlock is on**, a copy of the wallet key is kept in secure storage (a biometric match yields no PIN to derive it from); switching biometric unlock off removes that copy.
+  * The seed and key scheme of the wallet itself is unchanged.
+* Sending funds and revealing the recovery seed or private keys ask for the PIN or biometrics again.
+* **Screen Protection** (on by default): Android refuses screenshots and screen recording and blanks the app in the recent-apps switcher (`FLAG_SECURE`, `ScreenGuardPlugin.java`); iOS covers the window in the app switcher (`AppDelegate.swift`).
+* A seed phrase or private key copied from the app is wiped from the clipboard after 60 seconds.
+* Biometrics use `@aparajita/capacitor-biometric-auth` (`src/services/biometric.ts`), pinned to **v8.x for Capacitor 6**. It degrades gracefully: on web, or on a device with no enrolled biometrics, the option is shown disabled and only the PIN is used. iOS needs `NSFaceIDUsageDescription` in `Info.plist` (present).
 * State lives in `src/stores/features/securitySlice.ts`.
+
+## Wallets, logout and networks
+
+* Several wallets can be saved and switched between (**Wallets** page). **Log out** forgets which wallet is active, so the next launch starts at the login screen; the saved wallets stay and can be reopened from the Wallets page.
+* Each saved wallet is tagged with the network it was created on and is not opened on another one. The header always shows a **Mainnet / Testnet / Stagenet** tag.
+* **Privacy tokens are testnet-only for now.** Every token entry point asks `tokensEnabled()` in `src/services/network.ts`; change that one function to enable them elsewhere.
 
 ## Custom server / node
 
@@ -47,11 +59,16 @@ The wallet can point at your own Beldex Light Wallet Service instead of the buil
 
 > **Networking note:** on device, WebView `fetch`/`XHR` is routed through the native HTTP stack via Capacitor's `CapacitorHttp` plugin (enabled in `capacitor.config.ts`), because the LWS server does not send CORS headers. `src/utils/netProbe.ts` logs a startup connectivity check to `adb logcat -s Capacitor/Console` for diagnosing endpoint issues.
 
+**Relay fallback and certificate pinning**
+
+* The fallback relay is used only when the wallet server cannot be reached at all (no answer, reset, timeout) - never for an HTTP error, which is the server answering. The built-in relay is ignored once you set your own server or network; a relay you type yourself is honoured. Relay addresses must be `https://` (plain `http://` only on this device).
+* On Android, connections to the built-in servers (`*.rpcnode.stream`) are accepted only if the certificate chains to one of the pinned root authorities in `android/app/src/main/res/xml/network_security_config.xml`. The pin set has an `expiration` date after which Android falls back to normal validation - **refresh the pins and move the date forward with each release**. Servers you enter in Settings are not pinned.
+
 ---
 
 ## Prerequisites
 
-* **Node.js** v18+ and npm v9+
+* **Node.js** v18+ and npm v9+ (the bundled `sass` asks for Node 20.19+ and prints an engine warning on 18)
 * **Android**: Android Studio (Giraffe or newer), JDK 17
 * **iOS**: macOS with Xcode 15+ and [CocoaPods](https://cocoapods.org/) — the `ios/` project can only be built/run on macOS
 
