@@ -29,6 +29,7 @@ import { SavedAddress } from "../../../services/addressBookStorage";
 import { getNetType } from "../../../services/runtimeConfig";
 import { looksLikeBnsName, resolveBnsWallet } from "../../../services/bns";
 import TxAuthGate from "../../../components/txAuthGate/TxAuthGate";
+import { compareDecimal } from "../../../utils/decimal";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useNavigate } from "react-router-dom";
 import { copyToClipboard } from "../../../services/clipboard";
@@ -285,16 +286,16 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     }
   }
 
-  const addressValidation = async (address: any) => {
+  // True when the address decodes for the CURRENT network. The result is
+  // checked by the caller: an address that fails must never reach the
+  // confirmation step (it used to, and only failed later inside the send).
+  const addressValidation = (address: any): boolean => {
     try {
-      const status = coreBridgeInstance.beldex_utils.decode_address(address, getNetType())
-      console.log("status:", status)
-      return;
+      coreBridgeInstance.beldex_utils.decode_address(address, getNetType());
+      return true;
     } catch (err) {
-      console.log("errorr:", err)  // Invalid address
-      console.log("Invalid address")
       handleShowToastMsg('Invalid address', false);
-      //   return ToastUtils.pushToastError('invalidAddress', 'Invalid address');
+      return false;
     }
   }
 
@@ -469,20 +470,24 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
        comparison is against that token's balance in its own scale, and the
        ceiling is the whole balance: the fee is BDX and does not come out of
        it - unlike a BDX send, where the fee has to be left behind. */
+    // Compared digit by digit, not as floating-point numbers, so amounts that
+    // differ by one atomic unit are never treated as equal.
     const assetBalance = isTokenSend
-      ? Number(selectedAsset!.amount)
-      : Number(walletDetails.unlocked_balance);
+      ? String(selectedAsset!.amount)
+      : String(walletDetails.unlocked_balance ?? "0");
     const assetTicker = isTokenSend ? selectedAsset!.ticker : "BDX";
 
-    if (Number(amount) > assetBalance) {
+    if (compareDecimal(amount, assetBalance) > 0) {
       setErrAmount(`Not enough unlocked ${assetTicker}`);
       handleShowToastMsg(`Not enough unlocked ${assetTicker}`, false);
       return;
     }
     // A token send is never a sweep: sweeping is a BDX notion, and the BDX side
     // of a token transfer only ever covers the fee.
-    if (!isTokenSend && Number(amount) === Number(walletDetails.unlocked_balance)) {
-      setIsSweepTx(true);
+    if (!isTokenSend) {
+      // Set both ways: a sweep flag left over from an earlier attempt must not
+      // turn a later partial send into "send everything".
+      setIsSweepTx(compareDecimal(amount, String(walletDetails.unlocked_balance ?? "0")) === 0);
     }
     // Sending a token still costs BDX, and a wallet holding plenty of the token
     // but no coin is a confusing failure if it is not named.
@@ -515,10 +520,8 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
       console.log("Invalid address");
       return;
     }
-    addressValidation(effectiveToAddress());
-    if (Number(amount) == 0) {
-      // return ToastUtils.pushToastError('zeroAmount', 'Amount must be greater than zero');
-      console.log('Amount must be greater than zero');
+    if (!addressValidation(effectiveToAddress())) {
+      setErrAddress("Invalid address");
       return;
     }
     setErrAmount("");
