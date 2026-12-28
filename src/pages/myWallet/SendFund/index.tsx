@@ -553,7 +553,6 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
   const sendFundErrorhandle = (params: any) => {
     //
     handleClose()
-    console.log("params params", params);
     const code = params.err_code;
     let errStr;
     if (code === 0 || typeof code === "undefined" || code === null) {
@@ -672,7 +671,7 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
       clearStates();
     };
     args.success_fn = (params: any) => {
-      console.log("success_fn ::", params);
+      // `params` carries the tx key - never log it.
       setTxnStatus("success");
       // HF22: a registration is the only place the token id appears. It is
       // hashed from the descriptor plus a salt the bridge generates and does
@@ -745,11 +744,10 @@ const SendFund = ({ prefill, onPrefillConsumed }: SendFundProps = {}) => {
     };
     args.get_unspent_outs_fn = (req_params: any, cb: any) => {
       coreBridgeInstance.hostedMoneroAPIClient.UnspentOuts(req_params, cb);
-      console.log("get_unspent_outs_fn ::", req_params);
+      // req_params holds the address and secret view key - never log it.
     };
     args.get_random_outs_fn = (req_params: any, cb: any) => {
       coreBridgeInstance.hostedMoneroAPIClient.RandomOuts(req_params, cb);
-      console.log("get_random_outs_fn ::", req_params);
     };
     args.submit_raw_tx_fn = (req_params: any, cb: any) => {
       setTxnStatus('Submiting Transaction.')

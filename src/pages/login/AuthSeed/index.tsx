@@ -100,7 +100,7 @@ export default function AuthSeed() {
       }
       // seedData.isLogin=true;
       const addLoginPropertyToSeedData = { ...seedData, isLogin: true };
-      console.log("islogin loginvalid ::", addLoginPropertyToSeedData);
+      // Never log this object: it holds the mnemonic, seed and spend key.
       dispatch(setSeedDetails(addLoginPropertyToSeedData));
       // Valid locally -> enter the wallet immediately; register with the LWS in
       // the background so a blocked/unreachable server can't strand the user on
