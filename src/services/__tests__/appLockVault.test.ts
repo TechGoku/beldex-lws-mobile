@@ -263,9 +263,26 @@ describe("PIN-bound wallet vault", () => {
     expect((await checkPin("123456", 2)).ok).toBe(true);
     expect(await vaultExists()).toBe(true);
     expect(mockSecure.has("beldex_wallets")).toBe(false);
+    // The old, cheaper-to-guess hash is gone once the vault verifies the PIN.
+    expect(mockSecure.has("beldex_pin_hash")).toBe(false);
+    expect(mockSecure.has("beldex_pin_salt")).toBe(false);
     forgetVaultKey();
     expect((await checkPin("123456", 3)).ok).toBe(true);
     expect((await loadWallets())[0].address_string).toBe(ADDRESS);
+  });
+
+  test("setting a PIN leaves no separate PIN hash beside the vault", async () => {
+    await registerWallet(SEED, "Main", 0);
+    await setPin("123456");
+    expect(await vaultExists()).toBe(true);
+    expect(mockSecure.has("beldex_pin_hash")).toBe(false);
+    expect(mockSecure.has("beldex_pin_salt")).toBe(false);
+    const state = await loadAppLockState();
+    expect(state.hasPin).toBe(true);
+    expect(state.lockEnabled).toBe(true);
+    forgetVaultKey();
+    expect((await checkPin("654321", 1)).ok).toBe(false);
+    expect((await checkPin("123456", 2)).ok).toBe(true);
   });
 
   test("a vault means 'locked' even if the preference flag is gone", async () => {

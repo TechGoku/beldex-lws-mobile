@@ -12,11 +12,12 @@ import {
   VaultLockedError,
 } from "./keyVault";
 
-// App-lock persistence. The PIN is never stored in plaintext: a random salt
-// plus PBKDF2(pin, salt, 100k) is kept in hardware-backed SECURE storage, so
-// the hash can't be pulled from a data dump/backup and brute-forced offline.
+// App-lock persistence. The PIN itself is never stored. It is checked by
+// trying to open the PIN-encrypted wallet vault (keyVault.ts), which lives in
+// hardware-backed SECURE storage. Installs from before the vault kept a salt
+// plus PBKDF2(pin, salt, 100k) hash instead; that hash is still understood so
+// those PINs keep working, and is deleted the first time the PIN is entered.
 // The non-secret flags (enabled, biometric, auto-lock) stay in Preferences.
-// This is an app-access gate; wallet keys are encrypted separately.
 
 const PIN_HASH_KEY = "beldex_pin_hash";
 const PIN_SALT_KEY = "beldex_pin_salt";
@@ -51,12 +52,6 @@ function toHex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-}
-
-function randomSalt(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return toHex(bytes.buffer);
 }
 
 async function hashPin(pin: string, salt: string): Promise<string> {
@@ -127,12 +122,16 @@ export async function setPin(pin: string): Promise<void> {
     const { value } = await Preferences.get({ key: BIOMETRIC_ENABLED_KEY });
     if (value === "true") await setBiometricSlot(true);
   }
-  const salt = randomSalt();
-  const hash = await hashPin(pin, salt);
-  await setSecure(PIN_SALT_KEY, salt);
-  await setSecure(PIN_HASH_KEY, hash);
+  // The vault is now the only thing a PIN is checked against. A separate PIN
+  // hash would be a second, cheaper way to test guesses (100k rounds against
+  // the vault's 600k), so none is kept.
+  await dropPinHash();
   await Preferences.set({ key: LOCK_ENABLED_KEY, value: "true" });
   await clearPinAttempts();
+}
+
+async function dropPinHash(): Promise<void> {
+  await Promise.all([removeSecure(PIN_HASH_KEY), removeSecure(PIN_SALT_KEY)]);
 }
 
 export interface PinAttemptState {
@@ -200,6 +199,8 @@ export async function verifyPin(pin: string): Promise<boolean> {
       await createVaultFromPlaintext(pin);
       const { value } = await Preferences.get({ key: BIOMETRIC_ENABLED_KEY });
       if (value === "true") await setBiometricSlot(true);
+      // Upgraded: from here the vault verifies the PIN, so the old hash goes.
+      await dropPinHash();
     } catch (e) {
       // Upgrade is best-effort: the wallets stay readable as before and the
       // next correct PIN entry tries again.
