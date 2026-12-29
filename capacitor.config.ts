@@ -4,6 +4,10 @@ const config: CapacitorConfig = {
   appId: 'io.beldex.lws.mobile',
   appName: 'Beldex Wallet',
   webDir: 'dist',
+  // Capacitor's native layer logs every plugin call with its arguments in
+  // debug builds. With CapacitorHttp on, that puts the wallet address and
+  // private view key from each server request into the system log.
+  loggingBehavior: 'none',
   server: {
     androidScheme: 'https',
   },
